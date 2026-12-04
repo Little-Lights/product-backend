@@ -54,6 +54,7 @@ class User(Base):
     # Relationship with Profile
     profile= relationship("Profile", uselist=False, back_populates="user", cascade="all, delete-orphan")
     user_feedbacks= relationship("Feedback", back_populates="user", cascade="all, delete-orphan")
+    scheduled_skills= relationship("ScheduleSkillChild", back_populates="user", cascade="all, delete-orphan")
 
 
     def verify_password(self, plain_password):
@@ -225,6 +226,8 @@ class Child(Base):
     
 
     profile= relationship("Profile", back_populates="children")
+    scheduled_skills= relationship("ScheduleSkillChild", back_populates="child", cascade="all, delete-orphan")
+    game_attempts= relationship("GameAttempt", back_populates="child", cascade="all, delete-orphan")
 
     @property
     def age(self):
@@ -258,6 +261,8 @@ class Skill(Base):
 
     steps= relationship("Step", back_populates="skill", cascade="all, delete-orphan")
     skill_feedbacks= relationship("Feedback", back_populates="skill", cascade="all, delete-orphan")
+    scheduled_skills= relationship("ScheduleSkillChild", back_populates="skill", cascade="all, delete-orphan")
+    game= relationship("Game", back_populates="skill", uselist=False, cascade="all, delete-orphan")
 
     
 
@@ -307,6 +312,112 @@ class Feedback(Base):
 
     def __repr__(self):
         return f"{self.id}- {self.feedback}"
+
+
+class TimeOfDay(enum.IntEnum):
+    MORNING= 1
+    AFTER_DINNER= 2
+    BEDTIME= 3
+
+
+class ScheduleSkillChild(Base):
+    __tablename__= "schedule_skill_children"
+
+    id= Column(Integer, primary_key=True)
+    user_id= Column(Integer, ForeignKey('users.id', ondelete="CASCADE"), nullable=False)
+    child_id= Column(Integer, ForeignKey('children.id', ondelete="CASCADE"), nullable=False)
+    skill_id= Column(Integer, ForeignKey('skills.id', ondelete="CASCADE"), nullable=False)
+
+    days= Column(JSON, nullable=True, default=list)
+    time_of_day= Column(Enum(TimeOfDay))
+
+    created_at= Column(DateTime, default=datetime.now)
+    updated_at= Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    user= relationship("User", back_populates="scheduled_skills")
+    child= relationship("Child", back_populates="scheduled_skills")
+    skill= relationship("Skill", back_populates="scheduled_skills")
+
+    def __repr__(self):
+        return f"{self.id}- child {self.child_id} skill {self.skill_id}"
+
+
+class GameType(enum.IntEnum):
+    QUIZ= 1
+    SPELLING= 2
+    DRAWING= 3
+
+
+class Game(Base):
+    __tablename__= "games"
+
+    id= Column(Integer, primary_key=True)
+    skill_id= Column(Integer, ForeignKey('skills.id', ondelete="CASCADE"), unique=True, nullable=False)
+    game_type= Column(Enum(GameType), nullable=False)
+
+    created_at= Column(DateTime, default=datetime.now)
+    updated_at= Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    skill= relationship("Skill", back_populates="game")
+    questions= relationship("GameQuestion", back_populates="game", cascade="all, delete-orphan")
+    attempts= relationship("GameAttempt", back_populates="game", cascade="all, delete-orphan")
+
+    def __repr__(self):
+        return f"{self.id}- skill {self.skill_id}"
+
+
+class GameQuestion(Base):
+    __tablename__= "game_questions"
+
+    id= Column(Integer, primary_key=True)
+    game_id= Column(Integer, ForeignKey('games.id', ondelete="CASCADE"), nullable=False)
+
+    text= Column(Text, nullable=False)
+    image_url= Column(String(255), nullable=True)
+    answer= Column(String(255), nullable=True)
+    letters= Column(JSON, nullable=True)
+
+    created_at= Column(DateTime, default=datetime.now)
+
+    game= relationship("Game", back_populates="questions")
+    options= relationship("GameOption", back_populates="question", cascade="all, delete-orphan")
+
+    def __repr__(self):
+        return f"{self.id}- {self.text}"
+
+
+class GameOption(Base):
+    __tablename__= "game_options"
+
+    id= Column(Integer, primary_key=True)
+    question_id= Column(Integer, ForeignKey('game_questions.id', ondelete="CASCADE"), nullable=False)
+
+    text= Column(String(255), nullable=False)
+    is_correct= Column(Boolean, default=False)
+
+    question= relationship("GameQuestion", back_populates="options")
+
+    def __repr__(self):
+        return f"{self.id}- {self.text}"
+
+
+class GameAttempt(Base):
+    __tablename__= "game_attempts"
+
+    id= Column(Integer, primary_key=True)
+    child_id= Column(Integer, ForeignKey('children.id', ondelete="CASCADE"), nullable=False)
+    game_id= Column(Integer, ForeignKey('games.id', ondelete="CASCADE"), nullable=False)
+
+    score= Column(Integer, default=0)
+    completed= Column(Boolean, default=False)
+    created_at= Column(DateTime, default=datetime.now)
+    completed_at= Column(DateTime, nullable=True)
+
+    child= relationship("Child", back_populates="game_attempts")
+    game= relationship("Game", back_populates="attempts")
+
+    def __repr__(self):
+        return f"{self.id}- child {self.child_id} game {self.game_id}"
 
 
 
