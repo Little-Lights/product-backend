@@ -68,13 +68,36 @@ app.include_router(home.router)
 
 ##### SQLADMIN #####
 from sqladmin import Admin
-from db.admin import ChildAdmin, ProfileAdmin, UserAdmin, InvitationAdmin
+from db.admin import (
+    ChildAdmin,
+    FeedbackAdmin,
+    GameAdmin,
+    GameAttemptAdmin,
+    GameOptionAdmin,
+    GameQuestionAdmin,
+    InvitationAdmin,
+    ProfileAdmin,
+    ScheduleSkillChildAdmin,
+    SkillAdmin,
+    StepAdmin,
+    UserAdmin,
+    VerificationOTPAdmin,
+)
 
 admin = Admin(app, engine)
 admin.add_view(UserAdmin)
 admin.add_view(ProfileAdmin)
-admin.add_view(ChildAdmin)
 admin.add_view(InvitationAdmin)
+admin.add_view(VerificationOTPAdmin)
+admin.add_view(ChildAdmin)
+admin.add_view(SkillAdmin)
+admin.add_view(StepAdmin)
+admin.add_view(FeedbackAdmin)
+admin.add_view(ScheduleSkillChildAdmin)
+admin.add_view(GameAdmin)
+admin.add_view(GameQuestionAdmin)
+admin.add_view(GameOptionAdmin)
+admin.add_view(GameAttemptAdmin)
 
 if __name__ == "__main__":
     import uvicorn
