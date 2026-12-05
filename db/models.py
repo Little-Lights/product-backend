@@ -294,13 +294,19 @@ class Step(Base):
         return f"{self.id}- {self.title}"
 
 
+class FeedbackCategory(enum.IntEnum):
+    REPORT= 1
+    COURSE_REQUEST= 2
+
+
 class Feedback(Base):
     __tablename__= "feedbacks"
 
     id= Column(Integer, primary_key=True)
     user_id= Column(Integer, ForeignKey('users.id', ondelete="CASCADE"), nullable=False)
-    skill_id= Column(Integer, ForeignKey('skills.id', ondelete="CASCADE"), nullable=False)
-    step_id= Column(Integer, ForeignKey('steps.id', ondelete="CASCADE"), nullable=False)
+    category= Column(Enum(FeedbackCategory), nullable=False, default=FeedbackCategory.REPORT)
+    skill_id= Column(Integer, ForeignKey('skills.id', ondelete="CASCADE"), nullable=True)
+    step_id= Column(Integer, ForeignKey('steps.id', ondelete="CASCADE"), nullable=True)
     feedback= Column(Text)
     media_url= Column(String(255), nullable=True)
     created_at= Column(DateTime, default=datetime.now)
@@ -346,6 +352,7 @@ class GameType(enum.IntEnum):
     QUIZ= 1
     SPELLING= 2
     DRAWING= 3
+    IMAGE_GUESS= 4
 
 
 class Game(Base):
@@ -374,6 +381,7 @@ class GameQuestion(Base):
 
     text= Column(Text, nullable=False)
     image_url= Column(String(255), nullable=True)
+    hint= Column(Text, nullable=True)
     answer= Column(String(255), nullable=True)
     letters= Column(JSON, nullable=True)
 
