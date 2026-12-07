@@ -77,6 +77,25 @@ def send_verification_email(to_email, otp):
     return send_email(to_email, subject, body)
 
 
+def send_invitation_email(to_email, code, inviter_name, child_name=None):
+    """Send a guardian invitation code."""
+    subject = "You've been invited to Little Lights"
+    child_line = f"<p>This invite is for <strong>{child_name}</strong>.</p>" if child_name else ""
+    body = f"""
+    <html>
+    <body>
+        <h2>Invitation</h2>
+        <p>{inviter_name} invited you to Little Lights.</p>
+        {child_line}
+        <p>Use this code to join:</p>
+        <h1 style="font-size: 24px; background-color: #f0f0f0; padding: 10px; text-align: center;">{code}</h1>
+        <p>If you weren't expecting this, you can ignore this email.</p>
+    </body>
+    </html>
+    """
+    return send_email(to_email, subject, body)
+
+
 def send_password_reset_email(to_email, otp):
     """
     Send a password reset email with OTP

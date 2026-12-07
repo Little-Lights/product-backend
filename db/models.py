@@ -90,7 +90,7 @@ class Profile(Base):
     is_premium= Column(Boolean, default=False)
 
     user= relationship("User", back_populates="profile")
-    children= relationship("Child", back_populates="profile")
+    children= relationship("Child", back_populates="profile", cascade="all, delete-orphan")
     invitations= relationship("Invitation", back_populates="profile", cascade="all, delete-orphan")
 
     def __init__(self, **kwargs):
@@ -112,12 +112,15 @@ class Invitation(Base):
 
     id= Column(Integer, primary_key=True)
     profile_id= Column(Integer, ForeignKey('profiles.id', ondelete="CASCADE"), nullable=False)
+    child_id= Column(Integer, ForeignKey('children.id', ondelete="CASCADE"), nullable=True)
     email= Column(String)
     code= Column(String)
+    role= Column(Enum(RoleType), nullable=False, default=RoleType.GUARDIAN)
     is_accepted= Column(Boolean, default=False)
     created_at= Column(DateTime, default=datetime.now)
 
     profile= relationship("Profile", back_populates="invitations")
+    child= relationship("Child", back_populates="invitations")
 
     def __repr__(self):
         return f"{self.id}- {self.email}"
@@ -226,6 +229,7 @@ class Child(Base):
     
 
     profile= relationship("Profile", back_populates="children")
+    invitations= relationship("Invitation", back_populates="child")
     scheduled_skills= relationship("ScheduleSkillChild", back_populates="child", cascade="all, delete-orphan")
     game_attempts= relationship("GameAttempt", back_populates="child", cascade="all, delete-orphan")
 

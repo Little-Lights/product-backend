@@ -1,0 +1,50 @@
+from pydantic import BaseModel, field_validator
+from typing import List, Optional
+
+from db.models import GameType
+
+
+def _enum_name_or_value(enum_cls, value):
+    if isinstance(value, str) and value in enum_cls.__members__:
+        return enum_cls[value]
+    return value
+
+
+class OptionIn(BaseModel):
+    text: str
+    is_correct: bool = False
+
+
+class QuestionIn(BaseModel):
+    text: str
+    image_url: Optional[str] = None
+    hint: Optional[str] = None
+    answer: Optional[str] = None
+    letters: Optional[List[str]] = None
+    options: Optional[List[OptionIn]] = None
+
+
+class GameCreate(BaseModel):
+    game_type: GameType
+    questions: List[QuestionIn]
+
+    @field_validator("game_type", mode="before")
+    @classmethod
+    def parse_type(cls, value):
+        return _enum_name_or_value(GameType, value)
+
+
+class GameUpdate(BaseModel):
+    questions: List[QuestionIn]
+
+
+class AnswerIn(BaseModel):
+    question_id: int
+    option_id: Optional[int] = None
+    text: Optional[str] = None
+    used_hint: bool = False
+
+
+class GameSubmit(BaseModel):
+    child_id: int
+    answers: List[AnswerIn]

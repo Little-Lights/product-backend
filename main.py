@@ -60,9 +60,12 @@ app.mount("/media", StaticFiles(directory="media"), name="media")
 ##### DATABASE #####
 Base.metadata.create_all(bind=engine)
 ##### ROUTERS #####
-from routers import child
+from routers import child, games, learning, users
 
+app.include_router(users.router)
 app.include_router(child.router)
+app.include_router(learning.router)
+app.include_router(games.router)
 
 
 
