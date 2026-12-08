@@ -1,14 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from fastapi.responses import JSONResponse
+import json
 
-from db.models import get_db, User, Skill, Step, ScheduleSkillChild, Feedback, FeedbackCategory
-from schemas.learning import SkillCreate, SkillUpdate, StepCreate, StepUpdate, ScheduleCreate, ScheduleUpdate, FeedbackCreate
+from db.models import get_db, User, Category, Skill, Step, ScheduleSkillChild, Feedback, FeedbackCategory
+from schemas.learning import SkillCreate, StepCreate, ScheduleCreate, ScheduleUpdate, FeedbackCreate
 from utils.auth import get_current_user, get_admin_user
-from utils.file_handler import get_file_url
+from utils.file_handler import get_file_url, save_image, save_video, save_attachment, delete_file
 from routers.child import require_verified, require_access, require_editor
 
 router = APIRouter(prefix="/api/learning")
+
+
+async def save_feedback_media(upload: UploadFile):
+    content_type = upload.content_type or ""
+    if content_type.startswith("video"):
+        return await save_video(upload)
+    if content_type.startswith("image"):
+        return await save_image(upload)
+    return await save_attachment(upload)
 
 
 def skill_dict(skill: Skill, with_steps: bool = False):
@@ -16,7 +26,9 @@ def skill_dict(skill: Skill, with_steps: bool = False):
         "id": skill.id,
         "title": skill.title,
         "overview": skill.overview,
+        "category_id": skill.category_id,
         "thumbnail_url": get_file_url(skill.thumbnail_url) if skill.thumbnail_url else None,
+        "video_url": get_file_url(skill.video_url) if skill.video_url else None,
         "categories": skill.categories or [],
         "step_count": len(skill.steps),
         "game_type": skill.game.game_type.name if skill.game and skill.game.game_type else None,
@@ -33,7 +45,6 @@ def step_dict(step: Step):
         "title": step.title,
         "description": step.description,
         "thumbnail_url": get_file_url(step.thumbnail_url) if step.thumbnail_url else None,
-        "video_url": get_file_url(step.video_url) if step.video_url else None,
         "categories": step.categories or [],
         "likes": step.likes,
         "views": step.views,
@@ -52,6 +63,42 @@ def schedule_dict(item: ScheduleSkillChild):
     }
 
 
+def category_dict(category: Category, with_skills: bool = False):
+    data = {
+        "id": category.id,
+        "name": category.name,
+        "description": category.description,
+        "thumbnail_url": get_file_url(category.thumbnail_url) if category.thumbnail_url else None,
+        "skill_count": len(category.skills),
+    }
+    if with_skills:
+        data["skills"] = [skill_dict(skill) for skill in category.skills]
+    return data
+
+
+@router.get("/categories")
+async def list_categories(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_verified(current_user)
+    categories = db.query(Category).order_by(Category.name).all()
+    return {"categories": [category_dict(category) for category in categories]}
+
+
+@router.get("/categories/{category_id}")
+async def get_category(
+    category_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_verified(current_user)
+    category = db.query(Category).filter(Category.id == category_id).first()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    return category_dict(category, with_skills=True)
+
+
 @router.get("/skills")
 async def list_skills(
     current_user: User = Depends(get_current_user),
@@ -64,16 +111,45 @@ async def list_skills(
 
 @router.post("/skills")
 async def create_skill(
-    data: SkillCreate,
+    category_id: int = Form(...),
+    title: str = Form(...),
+    overview: str = Form(...),
+    categories: str = Form(None),
+    thumbnail_file: UploadFile = File(None),
+    video_file: UploadFile = File(None),
     current_user: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
+    parsed_categories = None
+    if categories:
+        try:
+            parsed_categories = json.loads(categories)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Invalid categories JSON")
+    try:
+        data = SkillCreate(
+            category_id=category_id,
+            title=title,
+            overview=overview,
+            categories=parsed_categories,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Validation error: {str(e)}")
+
     if db.query(Skill).filter(Skill.title == data.title).first():
         raise HTTPException(status_code=400, detail="A skill with this title already exists")
+    category = db.query(Category).filter(Category.id == data.category_id).first()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+
+    thumbnail_url = await save_image(thumbnail_file) if thumbnail_file else None
+    video_url = await save_video(video_file) if video_file else None
     skill = Skill(
+        category_id=category.id,
         title=data.title,
         overview=data.overview,
-        thumbnail_url=data.thumbnail_url,
+        thumbnail_url=thumbnail_url,
+        video_url=video_url,
         categories=data.categories or [],
     )
     db.add(skill)
@@ -83,6 +159,10 @@ async def create_skill(
         return JSONResponse(skill_dict(skill), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
+        if thumbnail_url:
+            delete_file(thumbnail_url)
+        if video_url:
+            delete_file(video_url)
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -102,21 +182,62 @@ async def get_skill(
 @router.patch("/skills/{skill_id}")
 async def update_skill(
     skill_id: int,
-    data: SkillUpdate,
+    category_id: int = Form(None),
+    title: str = Form(None),
+    overview: str = Form(None),
+    categories: str = Form(None),
+    thumbnail_file: UploadFile = File(None),
+    video_file: UploadFile = File(None),
     current_user: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
     skill = db.query(Skill).filter(Skill.id == skill_id).first()
     if not skill:
         raise HTTPException(status_code=404, detail="Skill not found")
-    for field, value in data.dict(exclude_unset=True).items():
+
+    updates = {}
+    if category_id is not None:
+        if not db.query(Category).filter(Category.id == category_id).first():
+            raise HTTPException(status_code=404, detail="Category not found")
+        updates["category_id"] = category_id
+    if title is not None:
+        updates["title"] = title
+    if overview is not None:
+        updates["overview"] = overview
+    if categories is not None:
+        try:
+            updates["categories"] = json.loads(categories)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Invalid categories JSON")
+
+    old_thumbnail = None
+    old_video = None
+    if thumbnail_file:
+        old_thumbnail = skill.thumbnail_url
+        updates["thumbnail_url"] = await save_image(thumbnail_file)
+    if video_file:
+        old_video = skill.video_url
+        updates["video_url"] = await save_video(video_file)
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No valid fields to update")
+
+    for field, value in updates.items():
         setattr(skill, field, value)
     try:
         db.commit()
         db.refresh(skill)
+        if old_thumbnail and thumbnail_file:
+            delete_file(old_thumbnail)
+        if old_video and video_file:
+            delete_file(old_video)
         return skill_dict(skill, with_steps=True)
     except Exception as e:
         db.rollback()
+        if thumbnail_file and updates.get("thumbnail_url"):
+            delete_file(updates["thumbnail_url"])
+        if video_file and updates.get("video_url"):
+            delete_file(updates["video_url"])
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -129,22 +250,51 @@ async def delete_skill(
     skill = db.query(Skill).filter(Skill.id == skill_id).first()
     if not skill:
         raise HTTPException(status_code=404, detail="Skill not found")
+    video_url = skill.video_url
+    thumbnail_url = skill.thumbnail_url
+    step_thumbnails = [step.thumbnail_url for step in skill.steps if step.thumbnail_url]
     db.delete(skill)
     db.commit()
+    if thumbnail_url:
+        delete_file(thumbnail_url)
+    if video_url:
+        delete_file(video_url)
+    for path in step_thumbnails:
+        delete_file(path)
     return {"detail": "Skill deleted"}
 
 
 @router.post("/skills/{skill_id}/steps")
 async def create_step(
     skill_id: int,
-    data: StepCreate,
+    title: str = Form(None),
+    description: str = Form(None),
+    categories: str = Form(None),
+    thumbnail_file: UploadFile = File(None),
     current_user: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
     skill = db.query(Skill).filter(Skill.id == skill_id).first()
     if not skill:
         raise HTTPException(status_code=404, detail="Skill not found")
-    step = Step(skill_id=skill.id, **data.dict())
+    parsed_categories = None
+    if categories:
+        try:
+            parsed_categories = json.loads(categories)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Invalid categories JSON")
+    try:
+        data = StepCreate(title=title, description=description, categories=parsed_categories)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Validation error: {str(e)}")
+    thumbnail_url = await save_image(thumbnail_file) if thumbnail_file else None
+    step = Step(
+        skill_id=skill.id,
+        title=data.title,
+        description=data.description,
+        thumbnail_url=thumbnail_url,
+        categories=data.categories,
+    )
     db.add(step)
     try:
         db.commit()
@@ -152,6 +302,8 @@ async def create_step(
         return JSONResponse(step_dict(step), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
+        if thumbnail_url:
+            delete_file(thumbnail_url)
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -174,21 +326,44 @@ async def get_step(
 @router.patch("/steps/{step_id}")
 async def update_step(
     step_id: int,
-    data: StepUpdate,
+    title: str = Form(None),
+    description: str = Form(None),
+    categories: str = Form(None),
+    thumbnail_file: UploadFile = File(None),
     current_user: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
     step = db.query(Step).filter(Step.id == step_id).first()
     if not step:
         raise HTTPException(status_code=404, detail="Step not found")
-    for field, value in data.dict(exclude_unset=True).items():
+    updates = {}
+    if title is not None:
+        updates["title"] = title
+    if description is not None:
+        updates["description"] = description
+    if categories is not None:
+        try:
+            updates["categories"] = json.loads(categories)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Invalid categories JSON")
+    old_thumbnail = None
+    if thumbnail_file:
+        old_thumbnail = step.thumbnail_url
+        updates["thumbnail_url"] = await save_image(thumbnail_file)
+    if not updates:
+        raise HTTPException(status_code=400, detail="No valid fields to update")
+    for field, value in updates.items():
         setattr(step, field, value)
     try:
         db.commit()
         db.refresh(step)
+        if old_thumbnail and thumbnail_file:
+            delete_file(old_thumbnail)
         return step_dict(step)
     except Exception as e:
         db.rollback()
+        if thumbnail_file and updates.get("thumbnail_url"):
+            delete_file(updates["thumbnail_url"])
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -201,8 +376,11 @@ async def delete_step(
     step = db.query(Step).filter(Step.id == step_id).first()
     if not step:
         raise HTTPException(status_code=404, detail="Step not found")
+    thumbnail_url = step.thumbnail_url
     db.delete(step)
     db.commit()
+    if thumbnail_url:
+        delete_file(thumbnail_url)
     return {"detail": "Step deleted"}
 
 
@@ -300,11 +478,24 @@ async def delete_schedule(
 
 @router.post("/feedback")
 async def create_feedback(
-    data: FeedbackCreate,
+    category: str = Form(...),
+    feedback: str = Form(...),
+    skill_id: int = Form(None),
+    step_id: int = Form(None),
+    media_file: UploadFile = File(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     require_verified(current_user)
+    try:
+        data = FeedbackCreate(
+            category=category,
+            feedback=feedback,
+            skill_id=skill_id,
+            step_id=step_id,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Validation error: {str(e)}")
     if data.category == FeedbackCategory.COURSE_REQUEST and (data.skill_id or data.step_id):
         raise HTTPException(status_code=400, detail="A course request does not take a skill or a step")
     if data.category == FeedbackCategory.REPORT and not data.skill_id:
@@ -315,13 +506,14 @@ async def create_feedback(
         step = db.query(Step).filter(Step.id == data.step_id).first()
         if not step or (data.skill_id and step.skill_id != data.skill_id):
             raise HTTPException(status_code=400, detail="Step does not belong to this skill")
+    media_url = await save_feedback_media(media_file) if media_file else None
     item = Feedback(
         user_id=current_user.id,
         category=data.category,
         skill_id=data.skill_id,
         step_id=data.step_id,
         feedback=data.feedback,
-        media_url=data.media_url,
+        media_url=media_url,
     )
     db.add(item)
     try:
@@ -333,9 +525,12 @@ async def create_feedback(
             "skill_id": item.skill_id,
             "step_id": item.step_id,
             "feedback": item.feedback,
+            "media_url": get_file_url(item.media_url) if item.media_url else None,
         }, status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
+        if media_url:
+            delete_file(media_url)
         raise HTTPException(status_code=400, detail=str(e))
 
 
@@ -352,5 +547,5 @@ async def list_feedback(
         "skill_id": item.skill_id,
         "step_id": item.step_id,
         "feedback": item.feedback,
-        "media_url": item.media_url,
+        "media_url": get_file_url(item.media_url) if item.media_url else None,
     } for item in items]}

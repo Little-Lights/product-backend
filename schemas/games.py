@@ -17,7 +17,6 @@ class OptionIn(BaseModel):
 
 class QuestionIn(BaseModel):
     text: str
-    image_url: Optional[str] = None
     hint: Optional[str] = None
     answer: Optional[str] = None
     letters: Optional[List[str]] = None

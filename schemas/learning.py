@@ -11,29 +11,16 @@ def _enum_name_or_value(enum_cls, value):
 
 
 class SkillCreate(BaseModel):
+    category_id: int
     title: str
     overview: str
-    thumbnail_url: Optional[str] = None
-    categories: Optional[List[str]] = None
-
-
-class SkillUpdate(BaseModel):
-    title: Optional[str] = None
-    overview: Optional[str] = None
-    thumbnail_url: Optional[str] = None
     categories: Optional[List[str]] = None
 
 
 class StepCreate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
-    thumbnail_url: Optional[str] = None
-    video_url: Optional[str] = None
     categories: Optional[List[str]] = None
-
-
-class StepUpdate(StepCreate):
-    pass
 
 
 class ScheduleCreate(BaseModel):
@@ -81,7 +68,6 @@ class FeedbackCreate(BaseModel):
     feedback: str
     skill_id: Optional[int] = None
     step_id: Optional[int] = None
-    media_url: Optional[str] = None
 
     @field_validator("category", mode="before")
     @classmethod

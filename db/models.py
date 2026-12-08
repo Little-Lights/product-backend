@@ -249,20 +249,40 @@ class Child(Base):
 
 
 
+class Category(Base):
+    __tablename__= "categories"
+    id= Column(Integer, primary_key=True)
+    name= Column(String(255), unique=True, nullable=False)
+    description= Column(Text, nullable=False)
+    thumbnail_url= Column(String(255))
+
+
+    created_at= Column(DateTime, default=datetime.now)
+    updated_at= Column(DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    skills= relationship("Skill", back_populates="category", cascade="all, delete-orphan")
+
+    def __repr__(self):
+        return f"{self.id}- {self.name}"
+
+
 
 class Skill(Base):
     __tablename__= "skills"
     id= Column(Integer, primary_key=True)
+    category_id= Column(Integer, ForeignKey('categories.id', ondelete="CASCADE"), nullable=False)
 
-    title= Column(String(255), unique=True, nullable=False) 
+    title= Column(String(255), unique=True, nullable=False)
     overview= Column(Text, nullable=False)
     thumbnail_url= Column(String(255))
+    video_url= Column(String(255))
     
     categories= Column(JSON)
     
     created_at= Column(DateTime, default=datetime.now)
     updated_at= Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
+    category= relationship("Category", back_populates="skills")
     steps= relationship("Step", back_populates="skill", cascade="all, delete-orphan")
     skill_feedbacks= relationship("Feedback", back_populates="skill", cascade="all, delete-orphan")
     scheduled_skills= relationship("ScheduleSkillChild", back_populates="skill", cascade="all, delete-orphan")
@@ -283,7 +303,6 @@ class Step(Base):
     title= Column(String(255))
     description= Column(Text)
     thumbnail_url= Column(String(255))
-    video_url= Column(String(255))
     categories= Column(JSON)
     likes= Column(Integer, default=0)
     views= Column(Integer, default=0)

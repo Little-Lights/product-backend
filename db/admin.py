@@ -1,6 +1,7 @@
 from sqladmin import ModelView
 
 from .models import (
+    Category,
     Child,
     Feedback,
     Game,
@@ -48,8 +49,12 @@ class ChildAdmin(BaseAdmin, model=Child):
     column_list = [Child.id, Child.profile_id, Child.name, Child.gender, Child.points]
 
 
+class CategoryAdmin(BaseAdmin, model=Category):
+    column_list = [Category.id, Category.name, Category.description]
+
+
 class SkillAdmin(BaseAdmin, model=Skill):
-    column_list = [Skill.id, Skill.title]
+    column_list = [Skill.id, Skill.category_id, Skill.title]
 
 
 class StepAdmin(BaseAdmin, model=Step):

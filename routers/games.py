@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from fastapi.responses import JSONResponse
 from datetime import datetime
@@ -6,7 +6,7 @@ from datetime import datetime
 from db.models import get_db, User, Skill, Game, GameQuestion, GameOption, GameAttempt, GameType, Child
 from schemas.games import GameCreate, GameUpdate, GameSubmit, QuestionIn
 from utils.auth import get_current_user, get_admin_user
-from utils.file_handler import get_file_url
+from utils.file_handler import get_file_url, save_image, delete_file
 from routers.child import require_verified, require_access
 
 router = APIRouter(prefix="/api/game")
@@ -36,8 +36,6 @@ def check_question(game_type: GameType, question: QuestionIn):
         correct = [option for option in options if option.is_correct]
         if len(options) < 2 or len(correct) != 1:
             raise HTTPException(status_code=400, detail="A choice question needs at least two options and one correct answer")
-        if game_type == GameType.IMAGE_GUESS and not question.image_url:
-            raise HTTPException(status_code=400, detail="Image guess needs an image")
     elif game_type == GameType.SPELLING:
         if not question.answer or not question.letters:
             raise HTTPException(status_code=400, detail="Spelling needs an answer and a letter bank")
@@ -57,7 +55,6 @@ def add_questions(db: Session, game: Game, questions: list):
         question = GameQuestion(
             game_id=game.id,
             text=item.text,
-            image_url=item.image_url,
             hint=item.hint,
             answer=item.answer if game_type not in CHOICE_TYPES else None,
             letters=item.letters if game_type == GameType.SPELLING else None,
@@ -153,6 +150,8 @@ async def replace_questions(
         raise HTTPException(status_code=404, detail="Game not found")
     try:
         for question in list(game.questions):
+            if question.image_url:
+                delete_file(question.image_url)
             db.delete(question)
         db.flush()
         add_questions(db, game, data.questions)
@@ -176,9 +175,37 @@ async def delete_game(
     game = db.query(Game).filter(Game.id == game_id).first()
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
+    image_urls = [question.image_url for question in game.questions if question.image_url]
     db.delete(game)
     db.commit()
+    for image_url in image_urls:
+        delete_file(image_url)
     return {"detail": "Game deleted"}
+
+
+@router.post("/questions/{question_id}/image")
+async def upload_question_image(
+    question_id: int,
+    image_file: UploadFile = File(...),
+    current_user: User = Depends(get_admin_user),
+    db: Session = Depends(get_db),
+):
+    question = db.query(GameQuestion).filter(GameQuestion.id == question_id).first()
+    if not question:
+        raise HTTPException(status_code=404, detail="Question not found")
+    old_image = question.image_url
+    new_image = await save_image(image_file)
+    question.image_url = new_image
+    try:
+        db.commit()
+        db.refresh(question)
+        if old_image:
+            delete_file(old_image)
+        return question_dict(question, reveal=True)
+    except Exception as e:
+        db.rollback()
+        delete_file(new_image)
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/questions/{question_id}/hint")
@@ -220,6 +247,8 @@ async def submit_game(
     questions = {question.id: question for question in game.questions}
     if set(question_ids) != set(questions):
         raise HTTPException(status_code=400, detail="Answer every question in the game once")
+    if game_type == GameType.IMAGE_GUESS and any(not question.image_url for question in questions.values()):
+        raise HTTPException(status_code=400, detail="Image guess needs an uploaded image on every question")
 
     previous = db.query(GameAttempt).filter(
         GameAttempt.child_id == child.id,

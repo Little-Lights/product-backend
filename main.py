@@ -32,7 +32,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.add_middleware(HTTPSRedirectMiddleware)
+#app.add_middleware(HTTPSRedirectMiddleware)
 
 static_path = Path("static")
 static_path.mkdir(exist_ok=True)
@@ -72,6 +72,7 @@ app.include_router(games.router)
 ##### SQLADMIN #####
 from sqladmin import Admin
 from db.admin import (
+    CategoryAdmin,
     ChildAdmin,
     FeedbackAdmin,
     GameAdmin,
@@ -93,6 +94,7 @@ admin.add_view(ProfileAdmin)
 admin.add_view(InvitationAdmin)
 admin.add_view(VerificationOTPAdmin)
 admin.add_view(ChildAdmin)
+admin.add_view(CategoryAdmin)
 admin.add_view(SkillAdmin)
 admin.add_view(StepAdmin)
 admin.add_view(FeedbackAdmin)
