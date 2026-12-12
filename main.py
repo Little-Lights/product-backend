@@ -1,5 +1,5 @@
 from fastapi import FastAPI 
-from utils.auth import SECRET_KEY
+from utils.settings import SECRET_KEY
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -7,11 +7,8 @@ import os
 import sqladmin
 import shutil
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
-from dotenv import load_dotenv
 from db.models import engine, Base
 from pathlib import Path
-
-load_dotenv()
 
 
 app= FastAPI() 

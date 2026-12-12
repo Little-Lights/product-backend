@@ -4,7 +4,6 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 from fastapi import UploadFile
 import uuid
-from dotenv import load_dotenv
 import io
 from PIL import Image
 import tempfile
@@ -12,25 +11,24 @@ import subprocess
 import re
 import threading
 import time
-
-# Load environment variables
-load_dotenv()
+from utils.settings import (
+    R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY,
+    R2_REGION,
+    R2_BUCKET_NAME,
+    R2_ENDPOINT_URL,
+    R2_ACCOUNT_ID,
+    R2_ENABLED as _enabled_flag,
+    R2_PRESIGNED_URL_EXPIRY,
+)
 
 # Private Cloudflare R2 (S3-compatible). Credentials stay in the server environment.
-R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "").strip()
-R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
-R2_REGION = os.getenv("R2_REGION", "auto").strip() or "auto"
-R2_BUCKET_NAME = os.getenv("R2_BUCKET_NAME", "").strip()
-R2_ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "").strip()
-R2_ACCOUNT_ID = os.getenv("R2_ACCOUNT_ID", "").strip()
-
 _endpoint_is_private = (
     R2_ENDPOINT_URL.startswith("https://")
     and "r2.dev" not in R2_ENDPOINT_URL
     and (not R2_ACCOUNT_ID or R2_ENDPOINT_URL.startswith(f"https://{R2_ACCOUNT_ID}."))
 )
 _credentials_present = bool(R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME and _endpoint_is_private)
-_enabled_flag = os.getenv("R2_ENABLED")
 if _enabled_flag is None:
     R2_ENABLED = _credentials_present
 else:
@@ -41,7 +39,7 @@ S3_ENABLED = R2_ENABLED
 S3_BUCKET_NAME = R2_BUCKET_NAME
 
 def _configured_ttl() -> int:
-    raw = os.getenv("R2_PRESIGNED_URL_EXPIRY", "900").strip()
+    raw = R2_PRESIGNED_URL_EXPIRY
     try:
         value = int(raw)
     except ValueError:

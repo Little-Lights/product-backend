@@ -3,8 +3,6 @@ from sqlalchemy.orm import Session
 from db.models import User, get_db
 from typing import Optional
 
-SECRET_KEY=  "enter-your-secret-key"
-
 async def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
     user_id = request.session.get("user_id")
     

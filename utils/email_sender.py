@@ -1,11 +1,8 @@
-from dotenv import load_dotenv
-import os
 import random
 import string
 import argparse
 import resend
-
-load_dotenv()
+from utils.settings import EMAIL_FROM, RESEND_API_KEY
 
 def generate_otp(length=6):
     """Generate a random OTP of specified length"""
@@ -26,8 +23,8 @@ def send_email(to_email, subject, body, reply_to=None):
     Returns:
         bool: True if Resend accepted the email, False otherwise
     """
-    api_key = os.getenv("RESEND_API_KEY")
-    from_email = os.getenv("EMAIL_FROM")
+    api_key = RESEND_API_KEY
+    from_email = EMAIL_FROM
     if not api_key or not from_email:
         print("RESEND_API_KEY and EMAIL_FROM must be set")
         return False

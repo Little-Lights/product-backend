@@ -1,18 +1,11 @@
 from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey,Enum,JSON,Date,Text ,create_engine
 from sqlalchemy.orm import sessionmaker,relationship
 from sqlalchemy.ext.declarative import declarative_base
-from dotenv import load_dotenv
+from utils.settings import DATABASE_URL
 from datetime import datetime, date
-import os 
 import enum 
 from passlib.context import CryptContext
 import random
-
-load_dotenv()
-
-
-DATABASE_URL= os.environ['DATABASE_URL']
-
 
 engine= create_engine(
     DATABASE_URL,
