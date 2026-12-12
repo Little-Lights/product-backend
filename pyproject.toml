@@ -1,0 +1,17 @@
+[tool.ruff.lint]
+select = ["E9", "F", "B", "S"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File"]
+
+[tool.mypy]
+check_untyped_defs = true
+explicit_package_bases = true
+follow_imports = "silent"
+files = [
+    "utils/settings.py",
+    "utils/rate_limit.py",
+    "utils/admin_auth.py",
+    "utils/errors.py",
+    "scripts/create_admin.py",
+]

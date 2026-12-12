@@ -7,6 +7,7 @@ from schemas.learning import SkillCreate, SkillUpdate, StepCreate, StepUpdate, S
 from utils.auth import get_current_user, get_admin_user
 from utils.file_handler import get_file_url
 from routers.child import require_verified, require_access, require_editor
+from utils.errors import save_failed
 
 router = APIRouter(prefix="/api/learning")
 
@@ -83,7 +84,7 @@ async def create_skill(
         return JSONResponse(skill_dict(skill), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.get("/skills/{skill_id}")
@@ -117,7 +118,7 @@ async def update_skill(
         return skill_dict(skill, with_steps=True)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.delete("/skills/{skill_id}")
@@ -152,7 +153,7 @@ async def create_step(
         return JSONResponse(step_dict(step), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.get("/steps/{step_id}")
@@ -189,7 +190,7 @@ async def update_step(
         return step_dict(step)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.delete("/steps/{step_id}")
@@ -257,7 +258,7 @@ async def create_schedule(
         return JSONResponse(schedule_dict(item), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.patch("/schedule/{schedule_id}")
@@ -336,7 +337,7 @@ async def create_feedback(
         }, status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.get("/feedback")

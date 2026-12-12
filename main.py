@@ -1,4 +1,4 @@
-from fastapi import FastAPI 
+from fastapi import FastAPI, HTTPException
 from utils.settings import SECRET_KEY
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -9,9 +9,15 @@ import shutil
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from db.models import engine, Base
 from pathlib import Path
+from utils.admin_auth import AdminAuth, AdminIPMiddleware
+from utils.errors import http_exception_handler, unhandled_handler
+from utils.rate_limit import RateLimitedError, rate_limited_handler
 
 
-app= FastAPI() 
+app= FastAPI()
+app.add_exception_handler(RateLimitedError, rate_limited_handler)
+app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(Exception, unhandled_handler) 
 
 app.add_middleware(
     SessionMiddleware,
@@ -30,6 +36,7 @@ app.add_middleware(
 )
 
 app.add_middleware(HTTPSRedirectMiddleware)
+app.add_middleware(AdminIPMiddleware)
 
 static_path = Path("static")
 static_path.mkdir(exist_ok=True)
@@ -84,7 +91,7 @@ from db.admin import (
     VerificationOTPAdmin,
 )
 
-admin = Admin(app, engine)
+admin = Admin(app, engine, authentication_backend=AdminAuth())
 admin.add_view(UserAdmin)
 admin.add_view(ProfileAdmin)
 admin.add_view(InvitationAdmin)

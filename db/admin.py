@@ -29,6 +29,7 @@ class BaseAdmin(ModelView):
 
 class UserAdmin(BaseAdmin, model=User):
     column_list = [User.id, User.email, User.is_verified, User.is_active, User.is_admin]
+    column_details_exclude_list = [User.password]
     form_excluded_columns = [User.password, User.created_at, User.updated_at]
 
 
@@ -37,11 +38,15 @@ class ProfileAdmin(BaseAdmin, model=Profile):
 
 
 class InvitationAdmin(BaseAdmin, model=Invitation):
-    column_list = [Invitation.id, Invitation.profile_id, Invitation.email, Invitation.code, Invitation.is_accepted]
+    column_list = [Invitation.id, Invitation.profile_id, Invitation.email, Invitation.is_accepted]
+    column_details_exclude_list = [Invitation.code]
+    form_excluded_columns = [Invitation.code]
 
 
 class VerificationOTPAdmin(BaseAdmin, model=VerificationOTP):
     column_list = [VerificationOTP.id, VerificationOTP.email, VerificationOTP.is_used, VerificationOTP.expires_at]
+    column_details_exclude_list = [VerificationOTP.otp]
+    form_excluded_columns = [VerificationOTP.otp]
 
 
 class ChildAdmin(BaseAdmin, model=Child):

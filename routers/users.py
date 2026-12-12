@@ -18,6 +18,7 @@ from db.models import pwd_context
 from utils.auth import get_current_user, create_session, end_session
 from utils.file_handler import save_image, delete_file, get_file_url
 from utils.email_sender import generate_otp, send_verification_email, send_password_reset_email
+from utils.errors import invalid_input, save_failed
 from datetime import datetime, timedelta
 
 router = APIRouter(prefix="/api/auth")
@@ -72,7 +73,7 @@ async def create_user(request: Request, data: UserCreateModel, db: Session = Dep
         db.refresh(new_user)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
     new_profile = Profile(
         user_id=new_user.id,
@@ -87,7 +88,7 @@ async def create_user(request: Request, data: UserCreateModel, db: Session = Dep
         db.refresh(new_profile)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
     await send_verification_otp(new_user.email, db)
     create_session(request, new_user)
@@ -175,7 +176,7 @@ async def verify_email(data: EmailVerificationRequest, db: Session = Depends(get
         return {"message": "Email verified successfully"}
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.post('/resend-verification')
@@ -262,7 +263,7 @@ async def update_profile(
             validated_data = ProfileUpdate(**update_data)
             update_data = {k: v for k, v in validated_data.dict().items() if v is not None}
         except Exception as e:
-            raise HTTPException(status_code=400, detail=f"Validation error: {str(e)}")
+            raise invalid_input(e) from None
 
     old_avatar = None
     if avatar_file:
@@ -291,7 +292,7 @@ async def update_profile(
         db.rollback()
         if avatar_file and "avatar_url" in update_data:
             delete_file(update_data["avatar_url"])
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.patch("/profile/update/user-email")
@@ -495,7 +496,7 @@ async def reset_password(data: PasswordResetVerification, db: Session = Depends(
         return {"message": "Password reset successfully"}
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.get("/verification-status")

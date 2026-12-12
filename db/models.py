@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey,Enum,JSON,Date,Text ,create_engine
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey,Enum,JSON,Date,Text,CheckConstraint ,create_engine
 from sqlalchemy.orm import sessionmaker,relationship
 from sqlalchemy.ext.declarative import declarative_base
 from utils.settings import DATABASE_URL
@@ -423,6 +423,22 @@ class GameAttempt(Base):
 
     def __repr__(self):
         return f"{self.id}- child {self.child_id} game {self.game_id}"
+
+
+class RateLimit(Base):
+    __tablename__= "rate_limits"
+    __table_args__= (
+        CheckConstraint("count >= 0", name="ck_rate_limits_count_nonnegative"),
+    )
+
+    key= Column(String(200), primary_key=True)
+    window_start= Column(DateTime(timezone=True), nullable=False, index=True)
+    count= Column(Integer, nullable=False, server_default="0")
+    # Null when this key is not locked.
+    locked_until= Column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self):
+        return f"<RateLimit {self.key}>"
 
 
 

@@ -9,6 +9,7 @@ from schemas.child import ChildCreate, InvitationCreate, InvitationAccept
 from utils.auth import get_current_user
 from utils.file_handler import save_image, delete_file, get_file_url
 from utils.email_sender import generate_otp, send_invitation_email
+from utils.errors import save_failed
 from fastapi.responses import JSONResponse
 
 router = APIRouter(prefix="/api/child")
@@ -115,7 +116,7 @@ async def create_child(
         return JSONResponse(child_dict(child, "owner"), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.get("/")
@@ -234,7 +235,7 @@ async def create_invitation(
         db.refresh(invitation)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
     sent = send_invitation_email(
         data.email,
@@ -270,7 +271,7 @@ async def accept_invitation(
         return invitation_dict(invitation)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.delete("/invitations/{invitation_id}")
@@ -415,7 +416,7 @@ async def update_child(
         db.rollback()
         if avatar_file and "avatar_url" in update_data:
             delete_file(update_data["avatar_url"])
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.delete("/{child_id}")

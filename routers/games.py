@@ -8,6 +8,7 @@ from schemas.games import GameCreate, GameUpdate, GameSubmit, QuestionIn
 from utils.auth import get_current_user, get_admin_user
 from utils.file_handler import get_file_url
 from routers.child import require_verified, require_access
+from utils.errors import save_failed
 
 router = APIRouter(prefix="/api/game")
 
@@ -124,7 +125,7 @@ async def create_game(
         raise
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.get("/skill/{skill_id}")
@@ -164,7 +165,7 @@ async def replace_questions(
         raise
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
 
 @router.delete("/{game_id}")
@@ -285,7 +286,7 @@ async def submit_game(
         db.refresh(child)
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
+        raise save_failed(e) from None
 
     return {
         "game_id": game.id,
