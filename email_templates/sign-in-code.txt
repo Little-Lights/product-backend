@@ -1,0 +1,15 @@
+Your Little Lights sign-in code
+
+Type this code into the Little Lights app to sign in:
+
+{{code}}
+
+This code works for {{expires_minutes}} minutes. If you ask for a new code, this one stops working.
+
+Didn't ask for this? You can ignore this email. Nobody can sign in to your account without this code.
+
+Please don't share the code with anyone. Little Lights will never ask you for it.
+
+--
+You got this email because {{to_email}} was entered on the Little Lights sign-in screen.
+Sent by Little Lights, a calm place for families to care for a child together.

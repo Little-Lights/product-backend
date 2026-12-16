@@ -1,5 +1,6 @@
 from fastapi import FastAPI 
 from utils.auth import SECRET_KEY
+from utils.child_mode_guard import ChildModeGuard
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -16,6 +17,8 @@ load_dotenv()
 
 app= FastAPI() 
 
+# Added before SessionMiddleware so it runs inside it and can read the session.
+app.add_middleware(ChildModeGuard)
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
@@ -60,17 +63,52 @@ app.mount("/media", StaticFiles(directory="media"), name="media")
 ##### DATABASE #####
 Base.metadata.create_all(bind=engine)
 ##### ROUTERS #####
-from routers import child, games, learning, users
+from routers import (
+    account,
+    cheers,
+    child,
+    child_mode,
+    child_profile,
+    coins,
+    email_auth,
+    family,
+    game_play,
+    games,
+    learning,
+    learning_extra,
+    notes,
+    profile_photo,
+    push,
+    routine,
+    today,
+    users,
+)
 
 app.include_router(users.router)
+app.include_router(email_auth.router)
+app.include_router(profile_photo.router)
+app.include_router(child_mode.router)
+app.include_router(child_profile.router)
+app.include_router(notes.router)
+app.include_router(today.router)
+app.include_router(routine.router)
+app.include_router(coins.router)
+app.include_router(cheers.router)
+app.include_router(push.router)
+app.include_router(account.router)
+# Before child.router, so /family and /invite-requests are not read as /{child_id}.
+app.include_router(family.router)
 app.include_router(child.router)
+app.include_router(learning_extra.router)
 app.include_router(learning.router)
+app.include_router(game_play.router)
 app.include_router(games.router)
 
 
 
 ##### SQLADMIN #####
 from sqladmin import Admin
+from utils.admin_auth import AdminAuth
 from db.admin import (
     CategoryAdmin,
     ChildAdmin,
@@ -88,7 +126,7 @@ from db.admin import (
     VerificationOTPAdmin,
 )
 
-admin = Admin(app, engine)
+admin = Admin(app, engine, authentication_backend=AdminAuth())
 admin.add_view(UserAdmin)
 admin.add_view(ProfileAdmin)
 admin.add_view(InvitationAdmin)

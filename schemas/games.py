@@ -47,3 +47,21 @@ class AnswerIn(BaseModel):
 class GameSubmit(BaseModel):
     child_id: int
     answers: List[AnswerIn]
+
+
+class PlaySubmit(BaseModel):
+    child_id: int
+    skill_id: int
+    answers: List[AnswerIn]
+
+
+class MiniSubmit(BaseModel):
+    child_id: int
+    game_key: str
+    won: bool = False
+
+
+class MiniHint(BaseModel):
+    child_id: int
+    game_key: str
+    ref_id: str

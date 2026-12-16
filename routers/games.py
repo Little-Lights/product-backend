@@ -30,6 +30,52 @@ def norm(value: str) -> str:
     return (value or "").strip().casefold()
 
 
+def grade_answers(game_type: GameType, questions: dict, answers: list, pending_hints=None) -> dict:
+    """Score one play. A hint recorded earlier counts even if the answer omits used_hint."""
+    pending = set(pending_hints or [])
+    correct_answers = 0
+    hints_used = 0
+    question_points = 0
+    hinted = []
+    results = []
+    for answer in answers:
+        question = questions[answer.question_id]
+        used_hint = bool(getattr(answer, "used_hint", False)) or question.id in pending
+        if used_hint:
+            hints_used += 1
+            hinted.append(question.id)
+        if game_type in CHOICE_TYPES:
+            option = next((item for item in question.options if item.id == getattr(answer, "option_id", None)), None)
+            correct = bool(option and option.is_correct)
+        else:
+            correct = norm(getattr(answer, "text", None) or "") == norm(question.answer)
+        points = CORRECT_POINTS if correct else 0
+        if used_hint:
+            points -= HINT_COST
+        if correct:
+            correct_answers += 1
+        question_points += points
+        results.append({"question_id": question.id, "correct": correct})
+    return {
+        "correct_answers": correct_answers,
+        "hints_used": hints_used,
+        "hinted": hinted,
+        "earned": question_points + COMPLETION_BONUS,
+        "results": results,
+    }
+
+
+def apply_first_points(child: Child, earned: int, first: bool) -> int:
+    """Leaderboard points only on the first finish. Never drop the child below zero."""
+    if not first:
+        return 0
+    applied = earned
+    if (child.points or 0) + earned < 0:
+        applied = -(child.points or 0)
+    child.points = (child.points or 0) + applied
+    return applied
+
+
 def check_question(game_type: GameType, question: QuestionIn):
     options = question.options or []
     if game_type in CHOICE_TYPES:

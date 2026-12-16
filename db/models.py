@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey,Enum,JSON,Date,Text ,create_engine
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Enum, JSON, Date, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import sessionmaker,relationship
 from sqlalchemy.ext.declarative import declarative_base
 from dotenv import load_dotenv
@@ -46,6 +46,8 @@ class User(Base):
     is_verified= Column(Boolean, default=False)
     is_active= Column(Boolean, default=True)
     is_admin= Column(Boolean, default=False)
+    delete_requested_at = Column(DateTime, nullable=True)
+    delete_after = Column(DateTime, nullable=True, index=True)
 
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
@@ -73,6 +75,10 @@ class RoleType(enum.IntEnum):
     PARENT= 1
     GUARDIAN= 2
     EXTERNAL_ACCESS= 3
+    FAMILY= 4
+    CARER= 5
+    THERAPIST= 6
+    SCHOOL= 7
 
 
 class Profile(Base):
@@ -84,6 +90,7 @@ class Profile(Base):
     name= Column(String)
     role= Column(Enum(RoleType))
     avatar_url= Column(String(255), default="media/images/default.jpeg")
+    avatar_art_id= Column(String(40), nullable=True)
     referral_code = Column(String(6), unique=True, nullable=True)
     total_referrals= Column(Integer, default=0, nullable=True)
 
@@ -118,6 +125,10 @@ class Invitation(Base):
     role= Column(Enum(RoleType), nullable=False, default=RoleType.GUARDIAN)
     is_accepted= Column(Boolean, default=False)
     created_at= Column(DateTime, default=datetime.now)
+    expires_at= Column(DateTime, nullable=True)
+    revoked_at= Column(DateTime, nullable=True)
+    accepted_at= Column(DateTime, nullable=True)
+    label= Column(String(80), nullable=True)
 
     profile= relationship("Profile", back_populates="invitations")
     child= relationship("Child", back_populates="invitations")
@@ -132,9 +143,13 @@ class VerificationOTP(Base):
     id = Column(Integer, primary_key=True)
     email = Column(String(255), nullable=False)
     otp = Column(String(10), nullable=False)
+    purpose = Column(String(20), nullable=True)
+    code_hash = Column(String(64), nullable=True)
+    attempts = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime, default=datetime.now)
     expires_at = Column(DateTime, nullable=False)
     is_used = Column(Boolean, default=False)
+    consumed_at = Column(DateTime, nullable=True)
     
     def is_valid(self):
         """Check if the OTP is still valid (not expired and not used)"""
@@ -222,6 +237,14 @@ class Child(Base):
     points= Column(Integer, default=100)
     
     avatar_url= Column(String(255), default="media/images/default.jpeg")
+    avatar_art_id= Column(String(40), nullable=True)
+    pronouns= Column(String(40), nullable=True)
+    calls_you= Column(String(40), nullable=True)
+    story= Column(JSON, nullable=True)
+    story_note= Column(Text, nullable=True)
+    loves= Column(JSON, nullable=True)
+    communication= Column(JSON, nullable=True)
+    communication_note= Column(Text, nullable=True)
 
     personalization_questions= Column(JSON, nullable=True)
     badges= Column(JSON, nullable=True)
@@ -278,6 +301,7 @@ class Skill(Base):
     video_url= Column(String(255))
     
     categories= Column(JSON)
+    category_ids= Column(JSON, nullable=True)
     
     created_at= Column(DateTime, default=datetime.now)
     updated_at= Column(DateTime, default=datetime.now, onupdate=datetime.now)
@@ -441,6 +465,10 @@ class GameAttempt(Base):
 
     score= Column(Integer, default=0)
     completed= Column(Boolean, default=False)
+    hints_used= Column(Integer, nullable=False, default=0, server_default="0")
+    hint_question_ids= Column(JSON, nullable=True)
+    correct_answers= Column(Integer, nullable=True)
+    total_questions= Column(Integer, nullable=True)
     created_at= Column(DateTime, default=datetime.now)
     completed_at= Column(DateTime, nullable=True)
 
@@ -450,5 +478,272 @@ class GameAttempt(Base):
     def __repr__(self):
         return f"{self.id}- child {self.child_id} game {self.game_id}"
 
+
+def _now():
+    return datetime.now()
+
+
+class RateLimit(Base):
+    __tablename__ = "rate_limits"
+
+    key = Column(String(200), primary_key=True)
+    window_start = Column(DateTime, nullable=False, default=_now)
+    count = Column(Integer, nullable=False, default=0, server_default="0")
+    locked_until = Column(DateTime, nullable=True)
+
+
+class ChildModePin(Base):
+    __tablename__ = "child_mode_pins"
+
+    id = Column(Integer, primary_key=True)
+    profile_id = Column(Integer, ForeignKey("profiles.id", ondelete="CASCADE"), unique=True, nullable=False)
+    pin_hash = Column(String(255), nullable=False)
+    set_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class InviteRequest(Base):
+    __tablename__ = "invite_requests"
+
+    id = Column(Integer, primary_key=True)
+    requester_name = Column(String(80), nullable=False)
+    requester_email = Column(String(255), nullable=False, index=True)
+    parent_email = Column(String(255), nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    handled_at = Column(DateTime, nullable=True)
+    outcome = Column(String(20), nullable=True)
+    handled_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+
+class GameHintUse(Base):
+    __tablename__ = "game_hint_uses"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_id = Column(Integer, ForeignKey("game_questions.id", ondelete="CASCADE"), nullable=False)
+    attempt_id = Column(Integer, ForeignKey("game_attempts.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+
+
+class Routine(Base):
+    __tablename__ = "routines"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    pic = Column(String(40), nullable=True)
+    coins = Column(Integer, nullable=False, default=0, server_default="0")
+    bonus = Column(Integer, nullable=False, default=0, server_default="0")
+    help_level = Column(String(20), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+    steps = relationship("RoutineStep", back_populates="routine", cascade="all, delete-orphan", order_by="RoutineStep.position")
+
+
+class RoutineStep(Base):
+    __tablename__ = "routine_steps"
+
+    id = Column(Integer, primary_key=True)
+    routine_id = Column(Integer, ForeignKey("routines.id", ondelete="CASCADE"), nullable=False, index=True)
+    position = Column(Integer, nullable=False, default=0)
+    text = Column(String(200), nullable=False, default="")
+    say = Column(String(200), nullable=True)
+    pic = Column(String(40), nullable=True)
+    photo_url = Column(String(255), nullable=True)
+
+    routine = relationship("Routine", back_populates="steps")
+
+
+class DayItem(Base):
+    __tablename__ = "day_items"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    routine_id = Column(Integer, ForeignKey("routines.id", ondelete="CASCADE"), nullable=True)
+    title = Column(String(120), nullable=False)
+    icon = Column(String(40), nullable=True)
+    detail = Column(String(200), nullable=True)
+    days = Column(JSON, nullable=True)
+    on_date = Column(Date, nullable=True)
+    time_local = Column(String(5), nullable=False)
+    timezone = Column(String(64), nullable=False)
+    remind = Column(Boolean, nullable=False, default=False, server_default="0")
+    remind_before_min = Column(Integer, nullable=True)
+    location = Column(String(200), nullable=True)
+    with_name = Column(String(120), nullable=True)
+    notes = Column(Text, nullable=True)
+    who = Column(JSON, nullable=True)
+    paused = Column(Boolean, nullable=False, default=False, server_default="0")
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class Note(Base):
+    __tablename__ = "notes"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    kind = Column(String(10), nullable=False, default="note")
+    body = Column(Text, nullable=False)
+    tag = Column(String(40), nullable=True)
+    skill_id = Column(Integer, ForeignKey("skills.id", ondelete="SET NULL"), nullable=True, index=True)
+    day_item_id = Column(Integer, ForeignKey("day_items.id", ondelete="SET NULL"), nullable=True)
+    happened_on = Column(Date, nullable=True)
+    photo_url = Column(String(255), nullable=True)
+    visible_to_family = Column(Boolean, nullable=False, default=True, server_default="1")
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class PushToken(Base):
+    __tablename__ = "push_tokens"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token = Column(String(255), nullable=False, unique=True)
+    device_id = Column(String(100), nullable=True)
+    platform = Column(String(20), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    last_seen_at = Column(DateTime, nullable=False, default=_now)
+    disabled_at = Column(DateTime, nullable=True)
+
+
+class ReminderSend(Base):
+    __tablename__ = "reminder_sends"
+    __table_args__ = (UniqueConstraint("day_item_id", "user_id", "due_at_utc", name="uq_reminder_sends_item_user_due"),)
+
+    id = Column(Integer, primary_key=True)
+    day_item_id = Column(Integer, ForeignKey("day_items.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    due_at_utc = Column(DateTime, nullable=False)
+    sent_at = Column(DateTime, nullable=False, default=_now)
+    tokens_sent = Column(Integer, nullable=False, default=0, server_default="0")
+
+
+class Occurrence(Base):
+    __tablename__ = "occurrences"
+    __table_args__ = (UniqueConstraint("day_item_id", "on_date", name="uq_occurrences_item_date"),)
+
+    id = Column(Integer, primary_key=True)
+    day_item_id = Column(Integer, ForeignKey("day_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    routine_id = Column(Integer, ForeignKey("routines.id", ondelete="SET NULL"), nullable=True, index=True)
+    on_date = Column(Date, nullable=False, index=True)
+    state = Column(String(10), nullable=False)
+    help = Column(String(20), nullable=True)
+    note = Column(String(300), nullable=True)
+    win = Column(Boolean, nullable=False, default=False, server_default="0")
+    by_user = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CoinPrefs(Base):
+    __tablename__ = "coin_prefs"
+
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), primary_key=True)
+    coins = Column(Integer, nullable=False, default=0, server_default="0")
+    auto_approve = Column(Boolean, nullable=False, default=False, server_default="0")
+    goal_reward_id = Column(Integer, nullable=True)
+    wear = Column(String(40), nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=_now)
+
+
+class CoinRequest(Base):
+    __tablename__ = "coin_requests"
+
+    id = Column(String(36), primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    routine_id = Column(Integer, ForeignKey("routines.id", ondelete="SET NULL"), nullable=True)
+    day_item_id = Column(Integer, ForeignKey("day_items.id", ondelete="SET NULL"), nullable=True)
+    on_date = Column(Date, nullable=False, index=True)
+    help_choice = Column(String(10), nullable=False)
+    coins = Column(Integer, nullable=False)
+    bonus = Column(Integer, nullable=False, default=0, server_default="0")
+    status = Column(String(10), nullable=False)
+    requested_at = Column(DateTime, nullable=False, default=_now)
+    decided_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_at = Column(DateTime, nullable=True)
+    decided_via = Column(String(12), nullable=True)
+
+
+class CoinLedger(Base):
+    __tablename__ = "coin_ledger"
+    __table_args__ = (UniqueConstraint("kind", "ref_id", name="uq_coin_ledger_kind_ref"),)
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    delta = Column(Integer, nullable=False)
+    kind = Column(String(20), nullable=False)
+    ref_id = Column(String(36), nullable=False)
+    subject_id = Column(String(40), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+
+
+class ChildItem(Base):
+    __tablename__ = "child_items"
+    __table_args__ = (UniqueConstraint("child_id", "item_id", name="uq_child_items_child_item"),)
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_id = Column(String(40), nullable=False)
+    bought_at = Column(DateTime, nullable=False, default=_now)
+
+
+class Reward(Base):
+    __tablename__ = "rewards"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(40), nullable=False)
+    pic = Column(String(40), nullable=False)
+    cost = Column(Integer, nullable=False)
+    giver_label = Column(String(40), nullable=False)
+    active = Column(Boolean, nullable=False, default=True, server_default="1")
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+
+
+class TreatRequest(Base):
+    __tablename__ = "treat_requests"
+
+    id = Column(String(36), primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    reward_id = Column(Integer, ForeignKey("rewards.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(10), nullable=False)
+    asked_at = Column(DateTime, nullable=False, default=_now)
+    done_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    done_at = Column(DateTime, nullable=True)
+
+
+class Cheer(Base):
+    __tablename__ = "cheers"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_user = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    text = Column(String(300), nullable=True)
+    media_url = Column(String(255), nullable=True)
+    media_kind = Column(String(10), nullable=True)
+    media_type = Column(String(40), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    seen_at = Column(DateTime, nullable=True)
+
+
+class MiniGamePlay(Base):
+    __tablename__ = "mini_game_plays"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    game_key = Column(String(20), nullable=False)
+    won = Column(Boolean, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=_now)
 
 

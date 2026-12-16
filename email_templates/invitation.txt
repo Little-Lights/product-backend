@@ -1,0 +1,22 @@
+{{inviter_name}} invited you to Little Lights
+
+{{inviter_name}} would like you to join {{child_first_name}} on Little Lights, a calm place for a family and the people around them to look after a child together.
+
+Invited by: {{inviter_name}}
+Child: {{child_first_name}}
+Your role: {{role_label}}
+
+Accept the invite:
+{{link}}
+
+This invite works for {{expires_in}}, and only for {{to_email}}. Sign in with that email address.
+
+Button not working? Open the Little Lights app, tap "Join a family" and enter this code:
+
+{{display_code}}
+
+If you weren't expecting this, you can ignore this email. The invite stops working by itself.
+
+--
+You got this email because {{inviter_name}} sent an invite to {{to_email}}.
+Sent by Little Lights, a calm place for families to care for a child together.

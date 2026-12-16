@@ -1,0 +1,2535 @@
+{
+  "version": "initial-library-v2-2026-12-14",
+  "categories": [
+    {
+      "name": "Getting dressed",
+      "description": "Putting clothes on and taking them off, one piece at a time.",
+      "area": "DRESSING",
+      "lessons": [
+        {
+          "title": "Socks and shoes",
+          "overview": "Which goes on first, and how to get each one on.",
+          "area": "DRESSING",
+          "minutes_draft_only": 8,
+          "ages_draft_only": [
+            3,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Socks go on first",
+              "description": "Sit down. Hold the sock open and slide your toes in."
+            },
+            {
+              "order": 2,
+              "title": "Now the shoe",
+              "description": "Push your toes into the shoe, then push your heel down."
+            },
+            {
+              "order": 3,
+              "title": "Fasten it",
+              "description": "Press the strap down, or ask for help with the laces."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Which one goes on your feet?",
+                "options": [
+                  "Sock",
+                  "Hat",
+                  "T-shirt"
+                ],
+                "correct": "Sock",
+                "hint": "Think about your toes."
+              },
+              {
+                "prompt": "What goes on first?",
+                "options": [
+                  "Shoe",
+                  "Sock",
+                  "Coat"
+                ],
+                "correct": "Sock",
+                "hint": "The soft one goes on before the shoe."
+              },
+              {
+                "prompt": "Which part of your foot goes in last?",
+                "options": [
+                  "Toes",
+                  "Knee",
+                  "Heel"
+                ],
+                "correct": "Heel",
+                "hint": "Your toes go in first."
+              },
+              {
+                "prompt": "The laces are tricky. What can you do?",
+                "options": [
+                  "Ask for help",
+                  "Give up",
+                  "Hide the shoe"
+                ],
+                "correct": "Ask for help",
+                "hint": "Who could help you?"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Coat and hat",
+          "overview": "Putting on a coat and a hat before going out.",
+          "area": "DRESSING",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            3,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Arms in",
+              "description": "Put one arm in a sleeve, then the other arm."
+            },
+            {
+              "order": 2,
+              "title": "Close it",
+              "description": "Pull the zip up, or ask for help with the buttons."
+            },
+            {
+              "order": 3,
+              "title": "Hat on",
+              "description": "Pull your hat down over your ears."
+            }
+          ],
+          "game": {
+            "type": "SPELLING",
+            "questions": [
+              {
+                "prompt": "Spell hat",
+                "answer": "hat",
+                "letters": [
+                  "A",
+                  "H",
+                  "M",
+                  "P",
+                  "S",
+                  "T"
+                ],
+                "hint": "It starts with H."
+              },
+              {
+                "prompt": "Spell coat",
+                "answer": "coat",
+                "letters": [
+                  "S",
+                  "T",
+                  "A",
+                  "C",
+                  "E",
+                  "O"
+                ],
+                "hint": "It starts with C."
+              },
+              {
+                "prompt": "Spell boots",
+                "answer": "boots",
+                "letters": [
+                  "B",
+                  "S",
+                  "E",
+                  "O",
+                  "O",
+                  "T"
+                ],
+                "hint": "It starts with B."
+              },
+              {
+                "prompt": "Spell scarf",
+                "answer": "scarf",
+                "letters": [
+                  "A",
+                  "F",
+                  "C",
+                  "R",
+                  "S",
+                  "T"
+                ],
+                "hint": "It starts with S."
+              }
+            ]
+          }
+        },
+        {
+          "title": "T-shirt on and off",
+          "overview": "Getting the head and arms through the right holes, and pulling it off again.",
+          "area": "DRESSING",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            3,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Head through",
+              "description": "Put your head through the big hole."
+            },
+            {
+              "order": 2,
+              "title": "Arms through",
+              "description": "Push one arm through, then the other."
+            },
+            {
+              "order": 3,
+              "title": "Taking it off",
+              "description": "Cross your arms, hold the bottom and pull it up."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Where does the label go?",
+                "options": [
+                  "At the front",
+                  "At the back",
+                  "On a sleeve"
+                ],
+                "correct": "At the back",
+                "hint": "Labels like to hide."
+              },
+              {
+                "prompt": "What goes through the big hole?",
+                "options": [
+                  "Your foot",
+                  "Your knee",
+                  "Your head"
+                ],
+                "correct": "Your head",
+                "hint": "It is the biggest hole."
+              },
+              {
+                "prompt": "What goes through the two small holes?",
+                "options": [
+                  "Your arms",
+                  "Your head",
+                  "Your feet"
+                ],
+                "correct": "Your arms",
+                "hint": "Two holes, two of them."
+              },
+              {
+                "prompt": "How do we take a T-shirt off?",
+                "options": [
+                  "Pull it down to our feet",
+                  "Pull it up over our head",
+                  "Pull one sleeve"
+                ],
+                "correct": "Pull it up over our head",
+                "hint": "Hold the bottom and lift."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Trousers and buttons",
+          "overview": "Pulling trousers up, then trying the zip and the button.",
+          "area": "DRESSING",
+          "minutes_draft_only": 8,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "One foot in each leg",
+              "description": "Sit down. Put one foot in each trouser leg."
+            },
+            {
+              "order": 2,
+              "title": "Stand and pull up",
+              "description": "Stand up and pull them up to your tummy."
+            },
+            {
+              "order": 3,
+              "title": "Zip and button",
+              "description": "Pull the zip up. Push the button through its hole."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Where does each foot go?",
+                "options": [
+                  "Both in one leg",
+                  "In a pocket",
+                  "In its own leg"
+                ],
+                "correct": "In its own leg",
+                "hint": "One foot, one leg."
+              },
+              {
+                "prompt": "Your feet are in. What next?",
+                "options": [
+                  "Stand up and pull them up",
+                  "Take them off",
+                  "Go outside"
+                ],
+                "correct": "Stand up and pull them up",
+                "hint": "Up they go."
+              },
+              {
+                "prompt": "What goes through the little hole?",
+                "options": [
+                  "The zip",
+                  "The button",
+                  "The pocket"
+                ],
+                "correct": "The button",
+                "hint": "It is small and round."
+              },
+              {
+                "prompt": "What do we check at the end?",
+                "options": [
+                  "The light is off",
+                  "The door is shut",
+                  "The button is done"
+                ],
+                "correct": "The button is done",
+                "hint": "Look down at your trousers."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Clothes for the weather",
+          "overview": "Picking clothes that suit a cold, hot or rainy day.",
+          "area": "DRESSING",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Look outside",
+              "description": "Look out of the window. Is it sunny, rainy or cold?"
+            },
+            {
+              "order": 2,
+              "title": "Cold or rainy",
+              "description": "Cold: a coat and a woolly hat. Rainy: boots."
+            },
+            {
+              "order": 3,
+              "title": "Hot and sunny",
+              "description": "A T-shirt keeps you cool on a hot day."
+            }
+          ],
+          "game": {
+            "type": "IMAGE_GUESS",
+            "questions": [
+              {
+                "prompt": "What is hiding? It keeps feet dry in puddles.",
+                "options": [
+                  "Boots",
+                  "Socks",
+                  "Woolly hat"
+                ],
+                "correct": "Boots",
+                "hint": "You can splash in them."
+              },
+              {
+                "prompt": "What is hiding? It keeps your head warm.",
+                "options": [
+                  "Boots",
+                  "Woolly hat",
+                  "T-shirt"
+                ],
+                "correct": "Woolly hat",
+                "hint": "It goes over your ears."
+              },
+              {
+                "prompt": "What is hiding? We wear it on a hot day.",
+                "options": [
+                  "Woolly hat",
+                  "Boots",
+                  "T-shirt"
+                ],
+                "correct": "T-shirt",
+                "hint": "It has short sleeves."
+              },
+              {
+                "prompt": "What is hiding? They go on before boots.",
+                "options": [
+                  "Socks",
+                  "T-shirt",
+                  "Woolly hat"
+                ],
+                "correct": "Socks",
+                "hint": "They are soft and go on your feet."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Washing and teeth",
+      "description": "Hands, face, teeth and hair, the same way every day.",
+      "area": "SELF_CARE",
+      "lessons": [
+        {
+          "title": "Brushing teeth",
+          "overview": "Brushing every tooth with a small blob of toothpaste.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "A little toothpaste",
+              "description": "Squeeze a tiny blob on the brush, the size of a pea."
+            },
+            {
+              "order": 2,
+              "title": "Brush all around",
+              "description": "Brush the front, the back and the top of every tooth."
+            },
+            {
+              "order": 3,
+              "title": "Spit it out",
+              "description": "Spit the foam into the sink. Then smile!"
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we clean our teeth with?",
+                "options": [
+                  "Spoon",
+                  "Toothbrush",
+                  "Hairbrush"
+                ],
+                "correct": "Toothbrush",
+                "hint": "It has a long handle and soft bristles."
+              },
+              {
+                "prompt": "How much toothpaste do we need?",
+                "options": [
+                  "The whole tube",
+                  "None",
+                  "A tiny blob"
+                ],
+                "correct": "A tiny blob",
+                "hint": "Think of a little pea."
+              },
+              {
+                "prompt": "Which teeth do we brush?",
+                "options": [
+                  "All of them",
+                  "Only the front ones",
+                  "Just one"
+                ],
+                "correct": "All of them",
+                "hint": "Front, back and top."
+              },
+              {
+                "prompt": "What do we do with the foam?",
+                "options": [
+                  "Swallow it",
+                  "Spit it out",
+                  "Keep it in"
+                ],
+                "correct": "Spit it out",
+                "hint": "It goes in the sink."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Washing hands",
+          "overview": "Wet, soap, scrub, rinse and dry, every time.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Wet your hands",
+              "description": "Turn on the tap and wet your hands."
+            },
+            {
+              "order": 2,
+              "title": "Soap and scrub",
+              "description": "Rub soap on your palms, fingers and backs. Count to 20."
+            },
+            {
+              "order": 3,
+              "title": "Rinse and dry",
+              "description": "Rinse off the bubbles. Dry them on a clean towel."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What comes after wetting our hands?",
+                "options": [
+                  "The towel",
+                  "A snack",
+                  "Soap"
+                ],
+                "correct": "Soap",
+                "hint": "It makes bubbles."
+              },
+              {
+                "prompt": "Which parts do we scrub?",
+                "options": [
+                  "Palms, fingers and backs",
+                  "Only the palms",
+                  "Just one finger"
+                ],
+                "correct": "Palms, fingers and backs",
+                "hint": "Don't forget the backs."
+              },
+              {
+                "prompt": "What washes the bubbles off?",
+                "options": [
+                  "A towel",
+                  "Water",
+                  "A tissue"
+                ],
+                "correct": "Water",
+                "hint": "It comes out of the tap."
+              },
+              {
+                "prompt": "What do we dry our hands with?",
+                "options": [
+                  "Our T-shirt",
+                  "A sock",
+                  "A clean towel"
+                ],
+                "correct": "A clean towel",
+                "hint": "It hangs near the sink."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Washing my face",
+          "overview": "Washing and drying the face gently, with eyes closed.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Wet the cloth",
+              "description": "Wet the cloth with warm water and squeeze it out."
+            },
+            {
+              "order": 2,
+              "title": "Gentle wipes",
+              "description": "Close your eyes. Wipe your forehead, cheeks and chin."
+            },
+            {
+              "order": 3,
+              "title": "Pat it dry",
+              "description": "Pat your face dry with a soft towel."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we wash our face with?",
+                "options": [
+                  "A wet cloth",
+                  "A comb",
+                  "A spoon"
+                ],
+                "correct": "A wet cloth",
+                "hint": "It is soft and wet."
+              },
+              {
+                "prompt": "What do we do with our eyes?",
+                "options": [
+                  "Open them wide",
+                  "Close them",
+                  "Rub them hard"
+                ],
+                "correct": "Close them",
+                "hint": "This keeps the water out."
+              },
+              {
+                "prompt": "How do we wipe our face?",
+                "options": [
+                  "As hard as we can",
+                  "Very fast",
+                  "Gently"
+                ],
+                "correct": "Gently",
+                "hint": "Be kind to your face."
+              },
+              {
+                "prompt": "How do we dry our face?",
+                "options": [
+                  "Pat it with a towel",
+                  "Wipe it on a sleeve",
+                  "Leave it dripping"
+                ],
+                "correct": "Pat it with a towel",
+                "hint": "Pat, pat, pat."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Bath time",
+          "overview": "Getting in and out safely, and washing from top to toes.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 8,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "A grown-up checks",
+              "description": "A grown-up checks the water is warm, not hot."
+            },
+            {
+              "order": 2,
+              "title": "Wash your body",
+              "description": "Use soap and a cloth. Wash arms, tummy, legs and feet."
+            },
+            {
+              "order": 3,
+              "title": "Getting out",
+              "description": "Hold on, step out slowly and wrap up in a towel."
+            }
+          ],
+          "game": {
+            "type": "SPELLING",
+            "questions": [
+              {
+                "prompt": "Spell bath",
+                "answer": "bath",
+                "letters": [
+                  "S",
+                  "T",
+                  "A",
+                  "B",
+                  "E",
+                  "H"
+                ],
+                "hint": "It starts with B."
+              },
+              {
+                "prompt": "Spell soap",
+                "answer": "soap",
+                "letters": [
+                  "P",
+                  "S",
+                  "A",
+                  "L",
+                  "M",
+                  "O"
+                ],
+                "hint": "It starts with S."
+              },
+              {
+                "prompt": "Spell duck",
+                "answer": "duck",
+                "letters": [
+                  "U",
+                  "A",
+                  "C",
+                  "D",
+                  "E",
+                  "K"
+                ],
+                "hint": "It starts with D."
+              },
+              {
+                "prompt": "Spell towel",
+                "answer": "towel",
+                "letters": [
+                  "L",
+                  "W",
+                  "S",
+                  "E",
+                  "O",
+                  "T"
+                ],
+                "hint": "It starts with T."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Brushing my hair",
+          "overview": "Brushing gently, and asking for help with knots.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Hold the brush",
+              "description": "Hold the brush and look in the mirror."
+            },
+            {
+              "order": 2,
+              "title": "Brush down slowly",
+              "description": "Brush from the top down. Go slowly over knots."
+            },
+            {
+              "order": 3,
+              "title": "Say if it pulls",
+              "description": "If it hurts, say \"slowly, please\"."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we brush our hair with?",
+                "options": [
+                  "A toothbrush",
+                  "A hairbrush",
+                  "A fork"
+                ],
+                "correct": "A hairbrush",
+                "hint": "It has a handle and lots of bristles."
+              },
+              {
+                "prompt": "How do we brush?",
+                "options": [
+                  "As fast as we can",
+                  "Round and round",
+                  "Slowly, from the top down"
+                ],
+                "correct": "Slowly, from the top down",
+                "hint": "Start at the top of your head."
+              },
+              {
+                "prompt": "It pulls. What can we say?",
+                "options": [
+                  "Slowly, please",
+                  "Brush harder",
+                  "Nothing"
+                ],
+                "correct": "Slowly, please",
+                "hint": "Ask for gentle brushing."
+              },
+              {
+                "prompt": "What helps us see our hair?",
+                "options": [
+                  "A cup",
+                  "A mirror",
+                  "A pillow"
+                ],
+                "correct": "A mirror",
+                "hint": "You can see yourself in it."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Eating and mealtimes",
+      "description": "Sitting, eating, drinking and trying new foods at the table.",
+      "area": "MEALTIME",
+      "lessons": [
+        {
+          "title": "Sitting at the table",
+          "overview": "Sitting down for the meal, and asking before getting down.",
+          "area": "MEALTIME",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            3,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Sit on your chair",
+              "description": "Pull your chair in close to the table."
+            },
+            {
+              "order": 2,
+              "title": "Comfy at the table",
+              "description": "Feet down. A cushion can help you feel comfy."
+            },
+            {
+              "order": 3,
+              "title": "When you are done",
+              "description": "Say \"all done\". Ask, \"Can I get down, please?\""
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Where do we sit to eat?",
+                "options": [
+                  "On the floor",
+                  "On the stairs",
+                  "On a chair"
+                ],
+                "correct": "On a chair",
+                "hint": "Look for the table."
+              },
+              {
+                "prompt": "Where does our food stay?",
+                "options": [
+                  "On our plate",
+                  "On the floor",
+                  "On the chair"
+                ],
+                "correct": "On our plate",
+                "hint": "It is round and flat."
+              },
+              {
+                "prompt": "What do we say when we have finished?",
+                "options": [
+                  "More, please",
+                  "All done",
+                  "Hello"
+                ],
+                "correct": "All done",
+                "hint": "Two short words."
+              },
+              {
+                "prompt": "What do we ask before we get down?",
+                "options": [
+                  "Where is my toy?",
+                  "What is for pudding?",
+                  "Can I get down, please?"
+                ],
+                "correct": "Can I get down, please?",
+                "hint": "Ask with a kind word."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Spoon and fork",
+          "overview": "Using a spoon for soft food and a fork for pieces.",
+          "area": "MEALTIME",
+          "minutes_draft_only": 8,
+          "ages_draft_only": [
+            3,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Hold the handle",
+              "description": "Hold the spoon by the handle. Keep it flat."
+            },
+            {
+              "order": 2,
+              "title": "Scoop and eat",
+              "description": "Scoop a little food and bring it up to your mouth."
+            },
+            {
+              "order": 3,
+              "title": "Fork for pieces",
+              "description": "Press the fork into a piece of food and lift it."
+            }
+          ],
+          "game": {
+            "type": "SPELLING",
+            "questions": [
+              {
+                "prompt": "Spell spoon",
+                "answer": "spoon",
+                "letters": [
+                  "P",
+                  "N",
+                  "S",
+                  "O",
+                  "O",
+                  "T"
+                ],
+                "hint": "It starts with S."
+              },
+              {
+                "prompt": "Spell fork",
+                "answer": "fork",
+                "letters": [
+                  "R",
+                  "S",
+                  "E",
+                  "F",
+                  "K",
+                  "O"
+                ],
+                "hint": "It starts with F."
+              },
+              {
+                "prompt": "Spell bowl",
+                "answer": "bowl",
+                "letters": [
+                  "T",
+                  "W",
+                  "A",
+                  "B",
+                  "L",
+                  "O"
+                ],
+                "hint": "It starts with B."
+              },
+              {
+                "prompt": "Spell cup",
+                "answer": "cup",
+                "letters": [
+                  "C",
+                  "E",
+                  "L",
+                  "P",
+                  "S",
+                  "U"
+                ],
+                "hint": "It starts with C."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Drinking from a cup",
+          "overview": "Holding a cup with two hands and taking small sips.",
+          "area": "MEALTIME",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            2,
+            5
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Two hands",
+              "description": "Hold the cup with both hands."
+            },
+            {
+              "order": 2,
+              "title": "Small sips",
+              "description": "Tip it a little and take a small sip."
+            },
+            {
+              "order": 3,
+              "title": "Put it down",
+              "description": "Put the cup down gently on the table."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "How do we hold our cup?",
+                "options": [
+                  "With both hands",
+                  "With one finger",
+                  "Upside down"
+                ],
+                "correct": "With both hands",
+                "hint": "Two hands are steadier."
+              },
+              {
+                "prompt": "What size sips do we take?",
+                "options": [
+                  "Giant gulps",
+                  "Small sips",
+                  "No sips"
+                ],
+                "correct": "Small sips",
+                "hint": "Little and slow."
+              },
+              {
+                "prompt": "Where does the cup go after?",
+                "options": [
+                  "On the floor",
+                  "On our chair",
+                  "On the table"
+                ],
+                "correct": "On the table",
+                "hint": "A flat, safe place."
+              },
+              {
+                "prompt": "What can we do if we spill?",
+                "options": [
+                  "Tell a grown-up",
+                  "Hide it",
+                  "Walk away"
+                ],
+                "correct": "Tell a grown-up",
+                "hint": "Spills happen. Who can help?"
+              }
+            ]
+          }
+        },
+        {
+          "title": "Trying a new food",
+          "overview": "Looking, touching, smelling and tasting a new food, at your own pace.",
+          "area": "MEALTIME",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Look and touch",
+              "description": "Look at the new food. Touch it with one finger."
+            },
+            {
+              "order": 2,
+              "title": "Smell it",
+              "description": "Bring it close to your nose and sniff."
+            },
+            {
+              "order": 3,
+              "title": "A tiny taste",
+              "description": "Lick it or take a tiny bite. You can spit it out."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What can we do first with a new food?",
+                "options": [
+                  "Throw it",
+                  "Look at it",
+                  "Hide it"
+                ],
+                "correct": "Look at it",
+                "hint": "Use your eyes."
+              },
+              {
+                "prompt": "What do we smell with?",
+                "options": [
+                  "Our ears",
+                  "Our hands",
+                  "Our nose"
+                ],
+                "correct": "Our nose",
+                "hint": "It is in the middle of your face."
+              },
+              {
+                "prompt": "How big is our first taste?",
+                "options": [
+                  "A tiny bite",
+                  "A huge bite",
+                  "The whole plate"
+                ],
+                "correct": "A tiny bite",
+                "hint": "Start very small."
+              },
+              {
+                "prompt": "What if we do not like it?",
+                "options": [
+                  "We must eat it all",
+                  "We can spit it out",
+                  "We must keep it in"
+                ],
+                "correct": "We can spit it out",
+                "hint": "It is okay not to like it."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Saying all done",
+          "overview": "Telling a grown-up when you are full, or when you want more.",
+          "area": "MEALTIME",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            2,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Check your tummy",
+              "description": "Is your tummy full, or still hungry?"
+            },
+            {
+              "order": 2,
+              "title": "Say it or sign it",
+              "description": "Say \"all done\" or \"more, please\". You can sign it too."
+            },
+            {
+              "order": 3,
+              "title": "Spoon down",
+              "description": "Put your spoon down on your plate."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What can we say when we are full?",
+                "options": [
+                  "More, please",
+                  "Hello",
+                  "All done"
+                ],
+                "correct": "All done",
+                "hint": "Two words for finished."
+              },
+              {
+                "prompt": "What can we say when we want more?",
+                "options": [
+                  "More, please",
+                  "All done",
+                  "Goodbye"
+                ],
+                "correct": "More, please",
+                "hint": "Use a kind word."
+              },
+              {
+                "prompt": "Can we use a sign instead of words?",
+                "options": [
+                  "Yes",
+                  "No"
+                ],
+                "correct": "Yes",
+                "hint": "Hands can talk too."
+              },
+              {
+                "prompt": "Where does our spoon go when we finish?",
+                "options": [
+                  "On the floor",
+                  "In our pocket",
+                  "On the plate"
+                ],
+                "correct": "On the plate",
+                "hint": "Put it down gently."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Toilet",
+      "description": "Knowing when to go, and what to do, one calm step at a time.",
+      "area": "SELF_CARE",
+      "lessons": [
+        {
+          "title": "Knowing I need to go",
+          "overview": "Noticing the body's signal and telling a grown-up in time.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            2,
+            5
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Listen to your body",
+              "description": "A full or tight tummy can mean you need a wee or a poo."
+            },
+            {
+              "order": 2,
+              "title": "Tell someone",
+              "description": "Say \"toilet, please\", or use a sign or a picture."
+            },
+            {
+              "order": 3,
+              "title": "Go now",
+              "description": "Walk to the toilet straight away."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What tells us we need the toilet?",
+                "options": [
+                  "Our body",
+                  "The TV",
+                  "A toy"
+                ],
+                "correct": "Our body",
+                "hint": "Listen to your tummy."
+              },
+              {
+                "prompt": "What can we say?",
+                "options": [
+                  "Biscuit, please",
+                  "Toilet, please",
+                  "I am cold"
+                ],
+                "correct": "Toilet, please",
+                "hint": "Tell a grown-up where you need to go."
+              },
+              {
+                "prompt": "When do we go?",
+                "options": [
+                  "After a long game",
+                  "Only at bedtime",
+                  "Straight away"
+                ],
+                "correct": "Straight away",
+                "hint": "Our body is telling us now."
+              },
+              {
+                "prompt": "Can we use a picture or a sign to tell?",
+                "options": [
+                  "No",
+                  "Yes"
+                ],
+                "correct": "Yes",
+                "hint": "There is more than one way to tell."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Sitting on the toilet",
+          "overview": "Clothes down, sitting comfortably, and taking your time.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            2,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Clothes down",
+              "description": "Push your trousers and pants down to your knees."
+            },
+            {
+              "order": 2,
+              "title": "Sit and rest",
+              "description": "Sit on the seat. Rest your feet on a step."
+            },
+            {
+              "order": 3,
+              "title": "Take your time",
+              "description": "There is no rush. Wait until you have finished."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we do before we sit?",
+                "options": [
+                  "Put our coat on",
+                  "Pull our clothes down",
+                  "Flush"
+                ],
+                "correct": "Pull our clothes down",
+                "hint": "Think about your trousers."
+              },
+              {
+                "prompt": "Where can our feet rest?",
+                "options": [
+                  "On the seat",
+                  "In the sink",
+                  "On a step"
+                ],
+                "correct": "On a step",
+                "hint": "A little stool helps."
+              },
+              {
+                "prompt": "Do we need to rush?",
+                "options": [
+                  "No, we take our time",
+                  "Yes, be very quick"
+                ],
+                "correct": "No, we take our time",
+                "hint": "There is no hurry."
+              },
+              {
+                "prompt": "Where do we sit?",
+                "options": [
+                  "On the floor",
+                  "On the toilet",
+                  "On the bath"
+                ],
+                "correct": "On the toilet",
+                "hint": "It has a seat and a flush."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Wiping and flushing",
+          "overview": "Wiping front to back, clothes up, then flushing.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            3,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Wipe",
+              "description": "Take some toilet paper. Wipe from front to back."
+            },
+            {
+              "order": 2,
+              "title": "Paper in, clothes up",
+              "description": "Drop the paper in the toilet. Pull your clothes up."
+            },
+            {
+              "order": 3,
+              "title": "Flush",
+              "description": "Put the lid down and press the flush."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we wipe with?",
+                "options": [
+                  "A towel",
+                  "Our sock",
+                  "Toilet paper"
+                ],
+                "correct": "Toilet paper",
+                "hint": "It comes on a roll."
+              },
+              {
+                "prompt": "Which way do we wipe?",
+                "options": [
+                  "Front to back",
+                  "Back to front",
+                  "We don't wipe"
+                ],
+                "correct": "Front to back",
+                "hint": "Think about where we start."
+              },
+              {
+                "prompt": "Where does the paper go?",
+                "options": [
+                  "On the floor",
+                  "In the toilet",
+                  "In our pocket"
+                ],
+                "correct": "In the toilet",
+                "hint": "Drop it in."
+              },
+              {
+                "prompt": "What do we press to flush?",
+                "options": [
+                  "The light switch",
+                  "The tap",
+                  "The flush button"
+                ],
+                "correct": "The flush button",
+                "hint": "It is on the toilet."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Hands after the toilet",
+          "overview": "Washing hands with soap every time after the toilet.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Go to the sink",
+              "description": "Use the step if the sink is high."
+            },
+            {
+              "order": 2,
+              "title": "Soap and scrub",
+              "description": "Wet your hands, add soap and scrub them all over."
+            },
+            {
+              "order": 3,
+              "title": "Rinse and dry",
+              "description": "Rinse off the soap and dry your hands."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "When do we wash our hands?",
+                "options": [
+                  "Every time after the toilet",
+                  "Only sometimes",
+                  "Never"
+                ],
+                "correct": "Every time after the toilet",
+                "hint": "Not just some of the time."
+              },
+              {
+                "prompt": "What do we need with the water?",
+                "options": [
+                  "Sand",
+                  "Soap",
+                  "Juice"
+                ],
+                "correct": "Soap",
+                "hint": "It makes bubbles."
+              },
+              {
+                "prompt": "What helps us reach the sink?",
+                "options": [
+                  "Climbing on the sink",
+                  "Jumping up",
+                  "A step"
+                ],
+                "correct": "A step",
+                "hint": "A little stool."
+              },
+              {
+                "prompt": "How do we dry our hands?",
+                "options": [
+                  "With a towel",
+                  "On our trousers",
+                  "We don't dry them"
+                ],
+                "correct": "With a towel",
+                "hint": "It hangs near the sink."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Toilets away from home",
+          "overview": "Finding and using a toilet at school, the shops or a friend's house.",
+          "area": "SELF_CARE",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Ask where it is",
+              "description": "Tell your grown-up: \"I need the toilet.\""
+            },
+            {
+              "order": 2,
+              "title": "Look for the sign",
+              "description": "The toilet door has a picture on it."
+            },
+            {
+              "order": 3,
+              "title": "Same steps",
+              "description": "Clothes down, sit, wipe, flush, then wash your hands."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we do first in a new place?",
+                "options": [
+                  "Hold it all day",
+                  "Ask where the toilet is",
+                  "Go off alone"
+                ],
+                "correct": "Ask where the toilet is",
+                "hint": "Ask your grown-up."
+              },
+              {
+                "prompt": "What can help us find the toilet?",
+                "options": [
+                  "A clock",
+                  "A tree",
+                  "The sign on the door"
+                ],
+                "correct": "The sign on the door",
+                "hint": "Look at the doors."
+              },
+              {
+                "prompt": "Are the steps the same as at home?",
+                "options": [
+                  "Yes",
+                  "No"
+                ],
+                "correct": "Yes",
+                "hint": "Think about what you do at home."
+              },
+              {
+                "prompt": "The hand dryer is too loud. What can we do?",
+                "options": [
+                  "Dry them on our hair",
+                  "Use a paper towel",
+                  "Leave them dripping"
+                ],
+                "correct": "Use a paper towel",
+                "hint": "There is often paper too."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Talking and asking",
+      "description": "Using words, signs or pictures to ask, answer and say hello.",
+      "area": "TALKING",
+      "lessons": [
+        {
+          "title": "Asking for help",
+          "overview": "Asking a grown-up for help, in words, signs or pictures.",
+          "area": "TALKING",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Notice it is hard",
+              "description": "Sometimes things are hard. That is okay."
+            },
+            {
+              "order": 2,
+              "title": "Ask",
+              "description": "Say \"help, please\". You can point or show a picture too."
+            },
+            {
+              "order": 3,
+              "title": "Say thank you",
+              "description": "When they help, say \"thank you\"."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Something is hard. What can we say?",
+                "options": [
+                  "Go away",
+                  "Never mind",
+                  "Help, please"
+                ],
+                "correct": "Help, please",
+                "hint": "Two short, kind words."
+              },
+              {
+                "prompt": "Who can we ask?",
+                "options": [
+                  "A grown-up we know",
+                  "A stranger",
+                  "Nobody"
+                ],
+                "correct": "A grown-up we know",
+                "hint": "Someone we trust."
+              },
+              {
+                "prompt": "Can we point or show a picture?",
+                "options": [
+                  "Yes",
+                  "No"
+                ],
+                "correct": "Yes",
+                "hint": "Words are not the only way."
+              },
+              {
+                "prompt": "What do we say after they help?",
+                "options": [
+                  "Too slow",
+                  "Nothing",
+                  "Thank you"
+                ],
+                "correct": "Thank you",
+                "hint": "A kind word for helping."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Yes and no",
+          "overview": "Saying yes and no clearly, with words, a nod or a sign.",
+          "area": "TALKING",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            2,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Yes",
+              "description": "Nod, or say \"yes\", when you want it."
+            },
+            {
+              "order": 2,
+              "title": "No",
+              "description": "Shake your head, or say \"no\", when you don't."
+            },
+            {
+              "order": 3,
+              "title": "No, thank you",
+              "description": "You can say \"no, thank you\" in a kind way."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we say when we want it?",
+                "options": [
+                  "Yes",
+                  "No"
+                ],
+                "correct": "Yes",
+                "hint": "What does a nod mean?"
+              },
+              {
+                "prompt": "What can we say when we don't want it?",
+                "options": [
+                  "Yes, please",
+                  "No, thank you"
+                ],
+                "correct": "No, thank you",
+                "hint": "A kind way to say it."
+              },
+              {
+                "prompt": "How do we nod?",
+                "options": [
+                  "Head side to side",
+                  "Spin around",
+                  "Head up and down"
+                ],
+                "correct": "Head up and down",
+                "hint": "A nod means yes."
+              },
+              {
+                "prompt": "Is it okay to say no?",
+                "options": [
+                  "No",
+                  "Yes"
+                ],
+                "correct": "Yes",
+                "hint": "Your answer matters."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Saying hello",
+          "overview": "Saying hello and goodbye to people we know, in a way that feels okay.",
+          "area": "TALKING",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            2,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Wave",
+              "description": "Wave your hand at the person."
+            },
+            {
+              "order": 2,
+              "title": "Say hello",
+              "description": "Say \"hello\" or \"hi\". Add their name if you know it."
+            },
+            {
+              "order": 3,
+              "title": "Say goodbye",
+              "description": "When you leave, wave and say \"bye\"."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we say when we meet someone?",
+                "options": [
+                  "Goodbye",
+                  "Hello",
+                  "Thank you"
+                ],
+                "correct": "Hello",
+                "hint": "A friendly first word."
+              },
+              {
+                "prompt": "What can our hand do?",
+                "options": [
+                  "Hide",
+                  "Push",
+                  "Wave"
+                ],
+                "correct": "Wave",
+                "hint": "Lift it and move it side to side."
+              },
+              {
+                "prompt": "What do we say when we leave?",
+                "options": [
+                  "Bye",
+                  "Hello",
+                  "Please"
+                ],
+                "correct": "Bye",
+                "hint": "A word for leaving."
+              },
+              {
+                "prompt": "Do we have to look at their eyes?",
+                "options": [
+                  "Yes, every time",
+                  "No, a wave is fine"
+                ],
+                "correct": "No, a wave is fine",
+                "hint": "Say hello your own way."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Telling what I want",
+          "overview": "Saying, pointing or showing a picture to ask for something.",
+          "area": "TALKING",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            2,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Think",
+              "description": "What do you want? A drink? A toy? A cuddle?"
+            },
+            {
+              "order": 2,
+              "title": "Say, point or show",
+              "description": "Say \"I want...\", point, or show a picture card."
+            },
+            {
+              "order": 3,
+              "title": "Wait for an answer",
+              "description": "A grown-up says \"yes\" or \"not now\". Both are okay."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "How can we ask for a drink?",
+                "options": [
+                  "Go away",
+                  "Bye",
+                  "Drink, please"
+                ],
+                "correct": "Drink, please",
+                "hint": "Say what you want, then a kind word."
+              },
+              {
+                "prompt": "The words are hard today. What can we do?",
+                "options": [
+                  "Point or show a picture",
+                  "Give up",
+                  "Go to bed"
+                ],
+                "correct": "Point or show a picture",
+                "hint": "Hands and pictures can help."
+              },
+              {
+                "prompt": "We want a drink. Which picture do we show?",
+                "options": [
+                  "A car",
+                  "A cup",
+                  "A bed"
+                ],
+                "correct": "A cup",
+                "hint": "What do we drink from?"
+              },
+              {
+                "prompt": "Is it okay to hear \"not now\"?",
+                "options": [
+                  "No",
+                  "Yes, we can wait"
+                ],
+                "correct": "Yes, we can wait",
+                "hint": "Not now does not mean never."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Please and thank you",
+          "overview": "Using kind words when we ask, and when we get something.",
+          "area": "TALKING",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            2,
+            6
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Please",
+              "description": "Say \"please\" when you ask for something."
+            },
+            {
+              "order": 2,
+              "title": "Thank you",
+              "description": "Say \"thank you\" when you get it."
+            },
+            {
+              "order": 3,
+              "title": "You're welcome",
+              "description": "If someone thanks you, say \"you're welcome\"."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Which word do we use when we ask?",
+                "options": [
+                  "Please",
+                  "Now",
+                  "Mine"
+                ],
+                "correct": "Please",
+                "hint": "A kind asking word."
+              },
+              {
+                "prompt": "What do we say when we get something?",
+                "options": [
+                  "Give me",
+                  "Thank you",
+                  "Bye"
+                ],
+                "correct": "Thank you",
+                "hint": "A word for being glad."
+              },
+              {
+                "prompt": "Someone says thank you. What can we say?",
+                "options": [
+                  "Go away",
+                  "Please",
+                  "You're welcome"
+                ],
+                "correct": "You're welcome",
+                "hint": "A friendly reply."
+              },
+              {
+                "prompt": "Can we sign \"thank you\" instead?",
+                "options": [
+                  "No",
+                  "Yes"
+                ],
+                "correct": "Yes",
+                "hint": "Signs are words too."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Feelings and calm",
+      "description": "Naming feelings and finding ways to feel calm again.",
+      "area": "FEELINGS",
+      "lessons": [
+        {
+          "title": "Naming my feelings",
+          "overview": "Learning the words happy, sad, cross and tired.",
+          "area": "FEELINGS",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Feelings come and go",
+              "description": "Everyone has feelings. They change, like the weather."
+            },
+            {
+              "order": 2,
+              "title": "Happy and sad",
+              "description": "Happy can look like a smile. Sad can look like tears."
+            },
+            {
+              "order": 3,
+              "title": "Cross and tired",
+              "description": "Cross can feel hot and tight. Tired feels slow and yawny."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "A big smile. How might they feel?",
+                "options": [
+                  "Sad",
+                  "Happy",
+                  "Tired"
+                ],
+                "correct": "Happy",
+                "hint": "Smiles often go with this feeling."
+              },
+              {
+                "prompt": "Tears and a quiet face. How might they feel?",
+                "options": [
+                  "Happy",
+                  "Excited",
+                  "Sad"
+                ],
+                "correct": "Sad",
+                "hint": "Tears can come with this feeling."
+              },
+              {
+                "prompt": "A big yawn. How might they feel?",
+                "options": [
+                  "Tired",
+                  "Cross",
+                  "Happy"
+                ],
+                "correct": "Tired",
+                "hint": "Think about bedtime."
+              },
+              {
+                "prompt": "Stamping feet and a frown. How might they feel?",
+                "options": [
+                  "Sleepy",
+                  "Cross",
+                  "Happy"
+                ],
+                "correct": "Cross",
+                "hint": "Hot, tight and grumpy."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Feelings in my body",
+          "overview": "Noticing where a feeling shows up in the body.",
+          "area": "FEELINGS",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Check in",
+              "description": "Stop and notice your body. Is anything tight or fast?"
+            },
+            {
+              "order": 2,
+              "title": "Where is it?",
+              "description": "Worry can feel like a funny tummy. Cross can feel hot."
+            },
+            {
+              "order": 3,
+              "title": "Tell someone",
+              "description": "Say \"my tummy feels funny\". A grown-up can help."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Where might worry show up?",
+                "options": [
+                  "In our shoes",
+                  "In our hair",
+                  "In our tummy"
+                ],
+                "correct": "In our tummy",
+                "hint": "Some people feel butterflies here."
+              },
+              {
+                "prompt": "A fast, thumping heart can mean...",
+                "options": [
+                  "A big feeling",
+                  "It is bedtime",
+                  "We need a bath"
+                ],
+                "correct": "A big feeling",
+                "hint": "It can happen when we feel a lot."
+              },
+              {
+                "prompt": "What can we tell a grown-up?",
+                "options": [
+                  "Nothing ever",
+                  "My tummy feels funny",
+                  "Go away"
+                ],
+                "correct": "My tummy feels funny",
+                "hint": "Say how your body feels."
+              },
+              {
+                "prompt": "Are big feelings okay?",
+                "options": [
+                  "No",
+                  "Yes"
+                ],
+                "correct": "Yes",
+                "hint": "Everyone has them."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Slow breathing",
+          "overview": "Breathing slowly to help the body feel calm.",
+          "area": "FEELINGS",
+          "minutes_draft_only": 5,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Smell the flower",
+              "description": "Breathe in slowly through your nose."
+            },
+            {
+              "order": 2,
+              "title": "Blow out the candle",
+              "description": "Breathe out slowly through your mouth."
+            },
+            {
+              "order": 3,
+              "title": "Three more times",
+              "description": "Do it three times. Feel your body slow down."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "How do we breathe in?",
+                "options": [
+                  "Slowly, through the nose",
+                  "Very fast",
+                  "We hold it"
+                ],
+                "correct": "Slowly, through the nose",
+                "hint": "Like smelling a flower."
+              },
+              {
+                "prompt": "How do we breathe out?",
+                "options": [
+                  "Very fast",
+                  "Slowly, through the mouth",
+                  "Not at all"
+                ],
+                "correct": "Slowly, through the mouth",
+                "hint": "Like blowing out a candle."
+              },
+              {
+                "prompt": "How many times do we do it?",
+                "options": [
+                  "Once",
+                  "A hundred times",
+                  "Three times"
+                ],
+                "correct": "Three times",
+                "hint": "Count along with Pip."
+              },
+              {
+                "prompt": "How does our body feel after?",
+                "options": [
+                  "Slower and calmer",
+                  "Faster",
+                  "Louder"
+                ],
+                "correct": "Slower and calmer",
+                "hint": "Slow breaths help us settle."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Asking for a break",
+          "overview": "Saying \"I need a break\" before a feeling gets too big.",
+          "area": "FEELINGS",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Notice",
+              "description": "If it feels like too much, stop for a moment."
+            },
+            {
+              "order": 2,
+              "title": "Ask",
+              "description": "Say \"I need a break\", or show your break card."
+            },
+            {
+              "order": 3,
+              "title": "Go somewhere calm",
+              "description": "Rest in your calm spot. Come back when you're ready."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "It feels like too much. What can we say?",
+                "options": [
+                  "Faster, please",
+                  "I need a break",
+                  "More noise"
+                ],
+                "correct": "I need a break",
+                "hint": "Ask for a rest."
+              },
+              {
+                "prompt": "What can we show instead of saying it?",
+                "options": [
+                  "A shoe",
+                  "A spoon",
+                  "A break card"
+                ],
+                "correct": "A break card",
+                "hint": "It has a picture on it."
+              },
+              {
+                "prompt": "Where can we go?",
+                "options": [
+                  "A calm, quiet spot",
+                  "A busy road",
+                  "A noisy room"
+                ],
+                "correct": "A calm, quiet spot",
+                "hint": "Somewhere soft and quiet."
+              },
+              {
+                "prompt": "When do we come back?",
+                "options": [
+                  "Never",
+                  "When we are ready"
+                ],
+                "correct": "When we are ready",
+                "hint": "Take the time you need."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Loud sounds",
+          "overview": "What to do when a sound feels too loud.",
+          "area": "FEELINGS",
+          "minutes_draft_only": 6,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Cover your ears",
+              "description": "Cover your ears with your hands or ear defenders."
+            },
+            {
+              "order": 2,
+              "title": "Move away",
+              "description": "Go somewhere quieter with your grown-up."
+            },
+            {
+              "order": 3,
+              "title": "Tell someone",
+              "description": "Say \"too loud\". A grown-up will help."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What can we put on our ears?",
+                "options": [
+                  "Sunglasses",
+                  "Gloves",
+                  "Ear defenders"
+                ],
+                "correct": "Ear defenders",
+                "hint": "They cover both ears."
+              },
+              {
+                "prompt": "What can we say?",
+                "options": [
+                  "Too loud",
+                  "More noise",
+                  "Nothing"
+                ],
+                "correct": "Too loud",
+                "hint": "Two words to tell them."
+              },
+              {
+                "prompt": "Where can we go?",
+                "options": [
+                  "Closer to the noise",
+                  "Somewhere quieter",
+                  "Nowhere"
+                ],
+                "correct": "Somewhere quieter",
+                "hint": "Away from the sound."
+              },
+              {
+                "prompt": "Who stays with us?",
+                "options": [
+                  "A stranger",
+                  "Nobody",
+                  "Our grown-up"
+                ],
+                "correct": "Our grown-up",
+                "hint": "Someone we trust."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "School mornings",
+      "description": "Getting ready for school calmly, with everything you need.",
+      "area": "OUT",
+      "lessons": [
+        {
+          "title": "Packing my bag",
+          "overview": "Getting the school bag ready the night before.",
+          "area": "OUT",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            4,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Look at the list",
+              "description": "Look at your picture list. What goes in?"
+            },
+            {
+              "order": 2,
+              "title": "Pack it",
+              "description": "Put in your book, lunch box and water bottle."
+            },
+            {
+              "order": 3,
+              "title": "By the door",
+              "description": "Hang your bag by the door, ready for the morning."
+            }
+          ],
+          "game": {
+            "type": "SPELLING",
+            "questions": [
+              {
+                "prompt": "Spell book",
+                "answer": "book",
+                "letters": [
+                  "S",
+                  "B",
+                  "E",
+                  "K",
+                  "O",
+                  "O"
+                ],
+                "hint": "It starts with B."
+              },
+              {
+                "prompt": "Spell bag",
+                "answer": "bag",
+                "letters": [
+                  "A",
+                  "B",
+                  "E",
+                  "G",
+                  "O",
+                  "T"
+                ],
+                "hint": "It starts with B."
+              },
+              {
+                "prompt": "Spell lunch",
+                "answer": "lunch",
+                "letters": [
+                  "U",
+                  "L",
+                  "C",
+                  "H",
+                  "N",
+                  "T"
+                ],
+                "hint": "It starts with L."
+              },
+              {
+                "prompt": "Spell hat",
+                "answer": "hat",
+                "letters": [
+                  "A",
+                  "E",
+                  "H",
+                  "P",
+                  "S",
+                  "T"
+                ],
+                "hint": "It starts with H."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Morning routine",
+          "overview": "Doing the morning jobs in the same order each day.",
+          "area": "OUT",
+          "minutes_draft_only": 8,
+          "ages_draft_only": [
+            4,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Wash",
+              "description": "Go to the toilet, wash your face and brush your teeth."
+            },
+            {
+              "order": 2,
+              "title": "Dress and eat",
+              "description": "Get dressed, then eat your breakfast."
+            },
+            {
+              "order": 3,
+              "title": "Shoes and bag",
+              "description": "Put on your shoes and coat. Pick up your bag."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "What do we do first?",
+                "options": [
+                  "Wash",
+                  "Put on our shoes",
+                  "Go to school"
+                ],
+                "correct": "Wash",
+                "hint": "Face and teeth."
+              },
+              {
+                "prompt": "What comes after getting dressed?",
+                "options": [
+                  "Bedtime",
+                  "Breakfast",
+                  "Bath time"
+                ],
+                "correct": "Breakfast",
+                "hint": "Time to fill your tummy."
+              },
+              {
+                "prompt": "What do we put on last?",
+                "options": [
+                  "Pyjamas",
+                  "A swimsuit",
+                  "Shoes and coat"
+                ],
+                "correct": "Shoes and coat",
+                "hint": "Just before we go out."
+              },
+              {
+                "prompt": "What helps us remember the order?",
+                "options": [
+                  "A picture list",
+                  "Guessing",
+                  "A toy car"
+                ],
+                "correct": "A picture list",
+                "hint": "Pictures in order, on the wall."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Goodbye at the door",
+          "overview": "Saying goodbye at school, and knowing your grown-up comes back.",
+          "area": "OUT",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            3,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Say goodbye",
+              "description": "Give a hug, a high five or a wave. Say \"bye!\""
+            },
+            {
+              "order": 2,
+              "title": "They come back",
+              "description": "Your grown-up comes back at home time."
+            },
+            {
+              "order": 3,
+              "title": "Go in",
+              "description": "Walk in and find your teacher."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "How can we say goodbye?",
+                "options": [
+                  "Hide",
+                  "Hug or wave",
+                  "Run away"
+                ],
+                "correct": "Hug or wave",
+                "hint": "Something kind with your arms."
+              },
+              {
+                "prompt": "Will our grown-up come back?",
+                "options": [
+                  "No",
+                  "Yes, at home time"
+                ],
+                "correct": "Yes, at home time",
+                "hint": "Think about home time."
+              },
+              {
+                "prompt": "Who can we find inside?",
+                "options": [
+                  "Our teacher",
+                  "A stranger",
+                  "Nobody"
+                ],
+                "correct": "Our teacher",
+                "hint": "They are waiting for us."
+              },
+              {
+                "prompt": "Is it okay to feel a bit sad at goodbye?",
+                "options": [
+                  "No",
+                  "Yes"
+                ],
+                "correct": "Yes",
+                "hint": "Lots of children do."
+              }
+            ]
+          }
+        },
+        {
+          "title": "Listening at school",
+          "overview": "Sitting, listening in a group, and putting a hand up to ask.",
+          "area": "OUT",
+          "minutes_draft_only": 7,
+          "ages_draft_only": [
+            4,
+            7
+          ],
+          "steps": [
+            {
+              "order": 1,
+              "title": "Sit in your spot",
+              "description": "Sit on the rug in your spot."
+            },
+            {
+              "order": 2,
+              "title": "Listen",
+              "description": "Listen to the teacher with your ears."
+            },
+            {
+              "order": 3,
+              "title": "Hand up",
+              "description": "Have a question? Put your hand up and wait."
+            }
+          ],
+          "game": {
+            "type": "QUIZ",
+            "questions": [
+              {
+                "prompt": "Where do we sit for circle time?",
+                "options": [
+                  "On the table",
+                  "By the door",
+                  "On the rug"
+                ],
+                "correct": "On the rug",
+                "hint": "It is soft and on the floor."
+              },
+              {
+                "prompt": "What do we listen with?",
+                "options": [
+                  "Our ears",
+                  "Our feet",
+                  "Our nose"
+                ],
+                "correct": "Our ears",
+                "hint": "One on each side of your head."
+              },
+              {
+                "prompt": "We have a question. What do we do?",
+                "options": [
+                  "Shout it out",
+                  "Put our hand up",
+                  "Leave the room"
+                ],
+                "correct": "Put our hand up",
+                "hint": "Up it goes."
+              },
+              {
+                "prompt": "Sitting still is hard. What can we do?",
+                "options": [
+                  "Run around the room",
+                  "Shout",
+                  "Ask for a break"
+                ],
+                "correct": "Ask for a break",
+                "hint": "We can ask our teacher."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

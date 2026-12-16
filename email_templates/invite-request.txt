@@ -1,0 +1,16 @@
+Someone asked to join your family on Little Lights
+
+They asked for an invite to Little Lights. We have not given them any access.
+
+Name: {{requester_name}}
+Email: {{requester_email}}
+
+If you know them and want them to join, open Little Lights, go to Family and tap "Invite someone".
+
+If you don't know them, you don't need to do anything. They can't see your child's information.
+
+The name and email above were typed in by the person asking, so only invite someone you recognise.
+
+--
+You got this email because {{requester_email}} asked to join the family on your Little Lights account, {{to_email}}.
+Sent by Little Lights, a calm place for families to care for a child together.
