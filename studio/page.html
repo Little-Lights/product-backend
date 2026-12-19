@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson studio</title>
+  <style>
+    :root {
+      --ink: #1b2430;
+      --muted: #667085;
+      --line: #e4e9f0;
+      --paper: #f5f7fb;
+      --card: #ffffff;
+      --accent: #2457d6;
+      --accent-soft: #eef3ff;
+      --danger: #b42318;
+      --ok: #0f7b4c;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+    main { max-width: 980px; margin: 0 auto; padding: 28px 18px 120px; }
+    h1 { margin: 0; font-size: 30px; letter-spacing: -0.03em; }
+    h2 { margin: 0 0 8px; font-size: 22px; }
+    h3 { margin: 0 0 10px; font-size: 16px; }
+    p { line-height: 1.5; }
+    .lead, .muted { color: var(--muted); }
+    .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 22px; }
+    #fresh { white-space: nowrap; }
+    .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
+    .stepper button { background: white; color: var(--muted); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; }
+    .stepper button strong { display: block; color: var(--ink); font-size: 14px; }
+    .stepper button.current { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .stepper button:disabled { opacity: 0.55; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-top: 14px; }
+    .drop { display: grid; place-items: center; gap: 8px; min-height: 220px; border: 1.5px dashed #c5d0e0; border-radius: 18px; background: #fbfcfe; cursor: pointer; text-align: center; padding: 28px; }
+    .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+    .drop input { display: none; }
+    .file-name { font-weight: 600; }
+    .progress { display: grid; gap: 10px; }
+    .progress div { display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: #f7f9fc; }
+    .progress .done { color: var(--ok); }
+    .progress .now { background: var(--accent-soft); color: var(--accent); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+    .tabs button { background: white; color: var(--ink); border: 1px solid var(--line); }
+    .tabs button.current { background: var(--ink); color: white; border-color: var(--ink); }
+    .panel[hidden] { display: none; }
+    .media { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+    input:not([type=radio]):not([type=file]):not([type=checkbox]), textarea { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font: inherit; background: white; }
+    textarea { min-height: 84px; resize: vertical; }
+    button { border: 0; border-radius: 999px; padding: 10px 14px; font: inherit; cursor: pointer; background: var(--ink); color: white; }
+    button.secondary { background: white; color: var(--ink); border: 1px solid var(--line); }
+    button.danger { background: white; color: var(--danger); border: 1px solid #f0c2be; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    img, video { width: 100%; max-height: 240px; object-fit: cover; border-radius: 14px; background: #e8edf4; display: block; }
+    video { max-height: 280px; object-fit: contain; background: #111; }
+    img:not([src]), video:not([src]) { display: none; }
+    .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .cats button { background: white; color: var(--ink); border: 1px solid var(--line); border-radius: 14px; text-align: left; padding: 14px; }
+    .cats button.current { border-color: var(--accent); background: var(--accent-soft); }
+    .option { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 8px; }
+    .error { color: var(--danger); }
+    .ok { color: var(--ok); }
+    .wait { padding: 28px 12px; text-align: center; color: var(--muted); background: #eef3f9; border-radius: 12px; }
+    #drafts { margin-top: 22px; }
+    .draft-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+    .draft { width: 100%; display: flex; justify-content: space-between; gap: 12px; background: white; color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; text-align: left; }
+    .draft span { color: var(--muted); }
+    details { margin-top: 12px; color: var(--muted); }
+    details textarea { margin-top: 8px; }
+    .footer { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(245,247,251,0.96); border-top: 1px solid var(--line); padding: 14px 0 18px; margin-top: 18px; }
+    .check-grid { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+    @media (max-width: 760px) {
+      .stepper, .media, .check-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top">
+      <div>
+        <h1>Lesson studio</h1>
+        <p class="lead">Upload a file, review the lesson, then save it. You can edit text or replace any picture or video.</p>
+      </div>
+      <button type="button" id="fresh" class="secondary">Start a new lesson</button>
+    </div>
+
+    <div class="stepper">
+      <button type="button" data-stage="upload"><strong>1. Upload</strong>Choose a file</button>
+      <button type="button" data-stage="generate"><strong>2. Generate</strong>Make the lesson</button>
+      <button type="button" data-stage="review"><strong>3. Review</strong>Edit anything</button>
+      <button type="button" data-stage="check"><strong>4. Check</strong>Save to library</button>
+    </div>
+
+    <p class="error" id="error"></p>
+    <p class="ok" id="notice"></p>
+
+    <section id="stage-upload" class="card">
+      <h2>Upload a lesson file</h2>
+      <p class="muted">PDF, Markdown, or text. The studio will write the lesson, pictures, and video.</p>
+      <label class="drop" id="drop">
+        <input id="file" type="file" accept=".pdf,.md,.txt,.markdown,application/pdf,text/plain,text/markdown">
+        <strong>Drop a file here, or click to choose</strong>
+        <span class="muted" id="file-label">No file selected</span>
+      </label>
+      <div class="actions">
+        <button type="button" id="build">Build the lesson</button>
+      </div>
+      <div id="drafts" hidden>
+        <h3>Drafts</h3>
+        <p class="muted">Open a draft to keep working, or start a new lesson.</p>
+        <div id="draft-list"></div>
+      </div>
+    </section>
+
+    <section id="stage-generate" hidden>
+      <div class="card">
+        <h2>Making the lesson</h2>
+        <p class="muted" id="source-name"></p>
+        <div class="progress" id="progress"></div>
+      </div>
+    </section>
+
+    <section id="stage-review" hidden>
+      <div class="tabs">
+        <button type="button" data-panel="lesson" class="current">Lesson</button>
+        <button type="button" data-panel="steps">Steps</button>
+        <button type="button" data-panel="game">Game</button>
+      </div>
+
+      <div class="panel" id="panel-lesson">
+        <div class="card">
+          <h2 id="review-title">Lesson</h2>
+          <label>Title</label>
+          <input id="title">
+          <label>Overview</label>
+          <textarea id="overview"></textarea>
+          <label>Narration</label>
+          <textarea id="narration"></textarea>
+        </div>
+        <div class="card media">
+          <div>
+            <h3>Skill picture</h3>
+            <img id="thumb" alt="Skill picture">
+            <div class="actions">
+              <button type="button" class="secondary" id="replace-thumb">Replace picture</button>
+              <button type="button" class="secondary" id="redraw-thumb">Redraw</button>
+            </div>
+          </div>
+          <div>
+            <h3>Lesson video</h3>
+            <video id="video" controls></video>
+            <p class="wait" id="video-wait" hidden>The video is missing. Replace it or remake only the video.</p>
+            <div class="actions">
+              <button type="button" class="secondary" id="replace-video">Replace video</button>
+              <button type="button" class="secondary" id="remake-video">Remake video</button>
+            </div>
+          </div>
+        </div>
+        <details class="card">
+          <summary>Picture and video instructions</summary>
+          <label>Skill picture prompt</label>
+          <textarea id="thumbnail_prompt"></textarea>
+          <label>Scene 1</label>
+          <textarea id="scene0"></textarea>
+          <label>Scene 2</label>
+          <textarea id="scene1"></textarea>
+          <label>Scene 3</label>
+          <textarea id="scene2"></textarea>
+        </details>
+      </div>
+
+      <div class="panel" id="panel-steps" hidden>
+        <div id="steps"></div>
+      </div>
+
+      <div class="panel" id="panel-game" hidden>
+        <div class="card"><h2 id="game">Game</h2></div>
+        <div id="questions"></div>
+      </div>
+    </section>
+
+    <section id="stage-check" hidden>
+      <div class="card">
+        <h2>Final check</h2>
+        <p class="muted">Pick the category, look over the lesson, then save it to the library.</p>
+        <label>Category</label>
+        <div class="cats" id="cats"></div>
+      </div>
+      <div class="card check-grid">
+        <img id="check-thumb" alt="">
+        <div>
+          <h3 id="check-title"></h3>
+          <p id="check-overview" class="muted"></p>
+          <video id="check-video" controls></video>
+        </div>
+      </div>
+      <div class="card" id="check-steps"></div>
+      <div class="card" id="check-game"></div>
+    </section>
+
+    <input id="replace-file" type="file" hidden>
+    <div class="footer" id="footer" hidden>
+      <button type="button" id="back" class="secondary">Back</button>
+      <div class="actions">
+        <button type="button" id="keep" class="secondary">Keep as draft</button>
+        <button type="button" id="again" class="danger">Rebuild whole lesson</button>
+        <button type="button" id="next">Continue to final check</button>
+        <button type="button" id="save">Save to library</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    const errorEl = document.querySelector("#error");
+    const noticeEl = document.querySelector("#notice");
+    const fileInput = document.querySelector("#file");
+    const replaceInput = document.querySelector("#replace-file");
+    let jobId = null;
+    let timer = null;
+    let job = null;
+    let dirty = false;
+    let rendering = false;
+    let stage = "upload";
+    let panel = "lesson";
+    let categoryId = "";
+    let replaceTarget = null;
+    let saveTimer = null;
+
+    function remember(id) {
+      jobId = id;
+      localStorage.setItem("studio_job", id);
+      history.replaceState(null, "", "/studio?job=" + id);
+    }
+
+    async function markDraft() {
+      if (!jobId || (job && job.status === "saved")) return;
+      await fetch("/studio/jobs/" + jobId + "/draft", { method: "POST" });
+    }
+
+    async function startFresh() {
+      try {
+        if (job && job.can_edit && dirty) await saveEdits();
+        await markDraft();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        return;
+      }
+      jobId = null;
+      job = null;
+      dirty = false;
+      categoryId = "";
+      if (timer) clearTimeout(timer);
+      localStorage.removeItem("studio_job");
+      history.replaceState(null, "", "/studio");
+      fileInput.value = "";
+      document.querySelector("#file-label").textContent = "No file selected";
+      errorEl.textContent = "";
+      noticeEl.textContent = "";
+      showStage("upload");
+      loadDrafts();
+    }
+
+    async function loadDrafts() {
+      const response = await fetch("/studio/jobs");
+      const drafts = await response.json();
+      const box = document.querySelector("#drafts");
+      const list = document.querySelector("#draft-list");
+      if (!response.ok || !drafts.length) {
+        box.hidden = true;
+        list.innerHTML = "";
+        return;
+      }
+      box.hidden = false;
+      list.innerHTML = drafts.map((draft) => `
+        <div class="draft-row">
+          <button type="button" class="draft" data-draft="${draft.id}">
+            <strong>${esc(draft.title)}</strong>
+          </button>
+          <button type="button" class="danger" data-delete="${draft.id}">Delete</button>
+        </div>
+      `).join("");
+      list.querySelectorAll("[data-draft]").forEach((button) => {
+        button.onclick = () => {
+          remember(button.dataset.draft);
+          dirty = false;
+          if (timer) clearTimeout(timer);
+          poll();
+        };
+      });
+      list.querySelectorAll("[data-delete]").forEach((button) => {
+        button.onclick = async () => {
+          if (!confirm("Delete this draft?")) return;
+          const response = await fetch("/studio/jobs/" + button.dataset.delete, { method: "DELETE" });
+          const body = await response.json();
+          if (!response.ok) {
+            errorEl.textContent = body.detail || "Could not delete that draft";
+            return;
+          }
+          if (localStorage.getItem("studio_job") === button.dataset.delete) {
+            localStorage.removeItem("studio_job");
+          }
+          loadDrafts();
+        };
+      });
+    }
+
+    function markDirty() {
+      if (!rendering) dirty = true;
+    }
+
+    function showStage(next) {
+      stage = next;
+      ["upload", "generate", "review", "check"].forEach((name) => {
+        document.querySelector("#stage-" + name).hidden = name !== stage;
+      });
+      document.querySelectorAll(".stepper button").forEach((button) => {
+        button.classList.toggle("current", button.dataset.stage === stage);
+        const order = ["upload", "generate", "review", "check"];
+        const reached = job && job.lesson ? 3 : job ? 1 : 0;
+        button.disabled = order.indexOf(button.dataset.stage) > reached && button.dataset.stage !== "upload";
+      });
+      document.querySelector("#footer").hidden = stage === "upload" || stage === "generate";
+      document.querySelector("#back").hidden = stage !== "check";
+      document.querySelector("#next").hidden = stage !== "review";
+      document.querySelector("#save").hidden = stage !== "check";
+      document.querySelector("#again").hidden = stage === "upload" || stage === "generate" || (job && job.status === "saved");
+      document.querySelector("#keep").hidden = stage === "upload" || stage === "generate";
+      if (stage === "check" && job && job.lesson) renderCheck(job);
+      setButtons();
+    }
+
+    document.querySelector("#fresh").onclick = startFresh;
+    document.querySelector("#keep").onclick = startFresh;
+    document.querySelectorAll(".stepper button").forEach((button) => {
+      button.onclick = () => {
+        if (button.disabled) return;
+        if (button.dataset.stage === "upload" && job) return;
+        showStage(button.dataset.stage);
+      };
+    });
+    document.querySelectorAll(".tabs button").forEach((button) => {
+      button.onclick = () => {
+        panel = button.dataset.panel;
+        document.querySelectorAll(".tabs button").forEach((item) => item.classList.toggle("current", item === button));
+        ["lesson", "steps", "game"].forEach((name) => {
+          document.querySelector("#panel-" + name).hidden = name !== panel;
+        });
+      };
+    });
+
+    const drop = document.querySelector("#drop");
+    drop.addEventListener("dragover", (event) => { event.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    drop.addEventListener("drop", (event) => {
+      event.preventDefault();
+      drop.classList.remove("over");
+      if (event.dataTransfer.files[0]) {
+        fileInput.files = event.dataTransfer.files;
+        document.querySelector("#file-label").textContent = fileInput.files[0].name;
+      }
+    });
+    fileInput.onchange = () => {
+      document.querySelector("#file-label").textContent = fileInput.files[0] ? fileInput.files[0].name : "No file selected";
+    };
+
+    document.querySelector("#build").onclick = async () => {
+      if (!fileInput.files[0]) { errorEl.textContent = "Choose a PDF, Markdown, or text file"; return; }
+      const body = new FormData();
+      body.append("file", fileInput.files[0]);
+      const response = await fetch("/studio/jobs", { method: "POST", body });
+      const created = await response.json();
+      if (!response.ok) { errorEl.textContent = created.detail || "Could not start"; return; }
+      remember(created.id);
+      dirty = false;
+      errorEl.textContent = "";
+      if (timer) clearTimeout(timer);
+      showStage("generate");
+      poll();
+    };
+
+    const opened = new URLSearchParams(location.search).get("job") || localStorage.getItem("studio_job");
+    if (opened) {
+      remember(opened);
+      poll();
+    } else {
+      loadDrafts();
+    }
+
+    document.querySelector("#stage-review").addEventListener("input", markDirty);
+    document.querySelector("#stage-review").addEventListener("change", markDirty);
+    document.querySelector("#stage-review").addEventListener("input", queueSave);
+    document.querySelector("#stage-review").addEventListener("change", queueSave);
+
+    function queueSave() {
+      if (!job || !job.can_edit) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveEdits(true).catch((err) => { errorEl.textContent = err.message; });
+      }, 700);
+    }
+
+    async function poll() {
+      if (!jobId) return;
+      const response = await fetch("/studio/jobs/" + jobId);
+      const next = await response.json();
+      if (!response.ok) {
+        localStorage.removeItem("studio_job");
+        startFresh();
+        return;
+      }
+      const mediaChanged = JSON.stringify((job && job.media) || {}) !== JSON.stringify(next.media || {});
+      const lessonArrived = !job || !job.lesson;
+      job = next;
+      errorEl.textContent = job.error || "";
+      if (!job.lesson) showStage("generate");
+      else if (stage === "generate" || stage === "upload") showStage(job.status === "saved" ? "check" : "review");
+      if (stage === "generate") renderProgress(job);
+      if (job.lesson && (stage === "review" || stage === "check") && (!dirty || lessonArrived || mediaChanged)) {
+        render(job, dirty && !lessonArrived);
+      }
+      setButtons();
+      if ((job.status === "ready" || job.status === "failed" || job.status === "saved") && !job.working) return;
+      timer = setTimeout(poll, 2000);
+    }
+
+    function renderProgress(current) {
+      document.querySelector("#source-name").textContent = current.source_name || "";
+      const items = [
+        ["writing", "Writing the lesson", Boolean(current.lesson)],
+        ["drawing", "Drawing pictures", Boolean(current.media.thumbnail) && Object.keys(current.media.steps || {}).length > 0],
+        ["filming", "Making the video", Boolean(current.media.video)],
+      ];
+      document.querySelector("#progress").innerHTML = items.map(([key, label, done]) => {
+        const now = current.status === key || (key === "drawing" && current.status === "drawing");
+        return `<div class="${done ? "done" : now ? "now" : ""}"><span>${label}</span><span>${done ? "Done" : now ? "Working" : "Waiting"}</span></div>`;
+      }).join("");
+    }
+
+    function setButtons() {
+      const busy = Boolean(job && (job.working || ["reading", "writing", "drawing", "filming"].includes(job.status)));
+      const canEdit = Boolean(job && job.can_edit);
+      document.querySelector("#save").disabled = !(job && job.can_save && categoryId);
+      document.querySelector("#next").disabled = !(job && job.lesson);
+      document.querySelector("#again").disabled = !job || busy || job.status === "saved";
+      document.querySelectorAll("[data-busy], #redraw-thumb, #remake-video, #replace-thumb, #replace-video").forEach((button) => {
+        button.disabled = !canEdit || busy;
+      });
+    }
+
+    function render(current, keepEdits) {
+      rendering = true;
+      const lesson = current.lesson;
+      if (!keepEdits) {
+        document.querySelector("#title").value = lesson.title || "";
+        document.querySelector("#overview").value = lesson.overview || "";
+        document.querySelector("#narration").value = lesson.narration || "";
+        document.querySelector("#thumbnail_prompt").value = lesson.thumbnail_prompt || "";
+        (lesson.scene_prompts || []).forEach((scene, index) => {
+          document.querySelector("#scene" + index).value = scene || "";
+        });
+        document.querySelector("#review-title").textContent = lesson.title || "Lesson";
+        renderSteps(current);
+        renderQuestions(current);
+      } else {
+        refreshMedia(current);
+      }
+      const thumb = document.querySelector("#thumb");
+      const video = document.querySelector("#video");
+      if (current.media.thumbnail) thumb.src = current.media.thumbnail;
+      else thumb.removeAttribute("src");
+      if (current.media.video) video.src = current.media.video;
+      else video.removeAttribute("src");
+      document.querySelector("#video-wait").hidden = Boolean(current.media.video);
+      document.querySelector("#game").textContent = lesson.game_type;
+      fillCategories(current);
+      const locked = current.status === "saved";
+      document.querySelectorAll("#stage-review input, #stage-review textarea").forEach((field) => {
+        field.disabled = locked;
+      });
+      if (stage === "check") renderCheck(current);
+      rendering = false;
+    }
+
+    function fillCategories(current) {
+      const suggested = (current.categories || []).find((category) => category.name === current.lesson.category_name);
+      if (!categoryId) categoryId = suggested ? String(suggested.id) : "";
+      const categories = [...(current.categories || [])].sort((left, right) => {
+        if (String(left.id) === String(categoryId)) return -1;
+        if (String(right.id) === String(categoryId)) return 1;
+        return left.name.localeCompare(right.name);
+      });
+      document.querySelector("#cats").innerHTML = categories.map((category) => `
+        <button type="button" data-category="${category.id}" class="${String(category.id) === String(categoryId) ? "current" : ""}">${esc(category.name)}</button>
+      `).join("");
+      document.querySelectorAll("[data-category]").forEach((button) => {
+        button.onclick = () => {
+          categoryId = button.dataset.category;
+          fillCategories(current);
+          setButtons();
+        };
+      });
+    }
+
+    function renderSteps(current) {
+      document.querySelector("#steps").innerHTML = current.lesson.steps.map((step, index) => {
+        const picture = (current.media.steps || {})[String(index)];
+        return `<article class="card media" data-step="${index}">
+          <div>
+            ${picture ? `<img src="${picture}" alt="">` : `<div class="wait">No picture yet</div>`}
+            <div class="actions">
+              <button type="button" class="secondary" data-busy data-replace-step="${index}">Replace picture</button>
+              <button type="button" class="secondary" data-busy data-redraw-step="${index}">Redraw</button>
+            </div>
+          </div>
+          <div>
+            <h3>Step ${index + 1}</h3>
+            <label>Title</label>
+            <input data-step-title="${index}" value="${esc(step.title)}">
+            <label>Description</label>
+            <textarea data-step-description="${index}">${esc(step.description)}</textarea>
+            <details>
+              <summary>Picture instruction</summary>
+              <textarea data-step-prompt="${index}">${esc(step.thumbnail_prompt)}</textarea>
+            </details>
+            <div class="actions">
+              <button type="button" class="secondary" data-busy data-rewrite-step="${index}">Rewrite this step</button>
+            </div>
+          </div>
+        </article>`;
+      }).join("");
+      bindPartButtons();
+    }
+
+    function renderQuestions(current) {
+      const game = current.lesson.game_type;
+      document.querySelector("#questions").innerHTML = current.lesson.questions.map((question, index) => {
+        const picture = (current.media.questions || {})[String(index)];
+        const options = (question.options || []).map((option, optionIndex) => `
+          <div class="option">
+            <input data-option-text="${index}-${optionIndex}" value="${esc(option.text)}">
+            <label><input type="radio" name="correct-${index}" data-option-correct="${index}-${optionIndex}" ${option.is_correct ? "checked" : ""}> Correct</label>
+          </div>`).join("");
+        return `<article class="card" data-question="${index}">
+          <h3>Question ${index + 1}</h3>
+          ${game === "IMAGE_GUESS" ? (picture ? `<img src="${picture}" alt="">` : `<div class="wait">No picture yet</div>`) : ""}
+          ${game === "IMAGE_GUESS" ? `<div class="actions"><button type="button" class="secondary" data-busy data-replace-question="${index}">Replace picture</button><button type="button" class="secondary" data-busy data-redraw-question="${index}">Redraw</button></div>` : ""}
+          <label>Question</label>
+          <textarea data-question-text="${index}">${esc(question.text)}</textarea>
+          <label>Hint</label>
+          <input data-question-hint="${index}" value="${esc(question.hint || "")}">
+          ${game === "QUIZ" || game === "IMAGE_GUESS" ? options : ""}
+          ${game === "SPELLING" || game === "DRAWING" ? `<label>Answer</label><input data-question-answer="${index}" value="${esc(question.answer || "")}">` : ""}
+          ${game === "SPELLING" ? `<label>Letter tiles</label><input data-question-letters="${index}" value="${esc((question.letters || []).join(" "))}">` : ""}
+          ${game === "IMAGE_GUESS" ? `<details><summary>Picture instruction</summary><textarea data-question-prompt="${index}">${esc(question.image_prompt || "")}</textarea></details>` : ""}
+          <div class="actions">
+            <button type="button" class="secondary" data-busy data-rewrite-question="${index}">Rewrite this question</button>
+          </div>
+        </article>`;
+      }).join("");
+      bindPartButtons();
+    }
+
+    function refreshMedia(current) {
+      const thumb = document.querySelector("#thumb");
+      const video = document.querySelector("#video");
+      if (current.media.thumbnail) thumb.src = current.media.thumbnail;
+      if (current.media.video) video.src = current.media.video;
+      document.querySelectorAll("[data-step]").forEach((card) => {
+        const picture = (current.media.steps || {})[card.dataset.step];
+        const img = card.querySelector("img");
+        if (picture && img) img.src = picture;
+      });
+      document.querySelectorAll("[data-question]").forEach((card) => {
+        const picture = (current.media.questions || {})[card.dataset.question];
+        const img = card.querySelector("img");
+        if (picture && img) img.src = picture;
+      });
+    }
+
+    function bindPartButtons() {
+      document.querySelectorAll("[data-redraw-step]").forEach((button) => {
+        button.onclick = () => revise("step", Number(button.dataset.redrawStep));
+      });
+      document.querySelectorAll("[data-rewrite-step]").forEach((button) => {
+        button.onclick = () => rewrite("step", Number(button.dataset.rewriteStep));
+      });
+      document.querySelectorAll("[data-redraw-question]").forEach((button) => {
+        button.onclick = () => revise("question", Number(button.dataset.redrawQuestion));
+      });
+      document.querySelectorAll("[data-rewrite-question]").forEach((button) => {
+        button.onclick = () => rewrite("question", Number(button.dataset.rewriteQuestion));
+      });
+      document.querySelectorAll("[data-replace-step]").forEach((button) => {
+        button.onclick = () => pickReplace("step", Number(button.dataset.replaceStep), "image/*");
+      });
+      document.querySelectorAll("[data-replace-question]").forEach((button) => {
+        button.onclick = () => pickReplace("question", Number(button.dataset.replaceQuestion), "image/*");
+      });
+    }
+
+    function renderCheck(current) {
+      const lesson = collectSafe(current);
+      document.querySelector("#check-title").textContent = lesson.title;
+      document.querySelector("#check-overview").textContent = lesson.overview;
+      const thumb = document.querySelector("#check-thumb");
+      const video = document.querySelector("#check-video");
+      if (current.media.thumbnail) thumb.src = current.media.thumbnail;
+      else thumb.removeAttribute("src");
+      if (current.media.video) video.src = current.media.video;
+      else video.removeAttribute("src");
+      document.querySelector("#check-steps").innerHTML = "<h3>Steps</h3>" + lesson.steps.map((step, index) => `<p><strong>${index + 1}. ${esc(step.title)}</strong> ${esc(step.description)}</p>`).join("");
+      document.querySelector("#check-game").innerHTML = `<h3>${esc(lesson.game_type)}</h3>` + lesson.questions.map((question, index) => `<p><strong>${index + 1}. ${esc(question.text)}</strong></p>`).join("");
+      fillCategories(current);
+    }
+
+    function collectSafe(current) {
+      try { return collectLesson(); } catch (err) { return current.lesson; }
+    }
+
+    function collectLesson() {
+      const lesson = structuredClone(job.lesson);
+      lesson.title = document.querySelector("#title").value.trim();
+      lesson.overview = document.querySelector("#overview").value.trim();
+      lesson.narration = document.querySelector("#narration").value.trim();
+      lesson.thumbnail_prompt = document.querySelector("#thumbnail_prompt").value.trim();
+      lesson.scene_prompts = [0, 1, 2].map((index) => document.querySelector("#scene" + index).value.trim());
+      const category = (job.categories || []).find((item) => String(item.id) === String(categoryId));
+      if (category) lesson.category_name = category.name;
+      lesson.steps = lesson.steps.map((step, index) => ({
+        title: document.querySelector(`[data-step-title="${index}"]`).value.trim(),
+        description: document.querySelector(`[data-step-description="${index}"]`).value.trim(),
+        thumbnail_prompt: document.querySelector(`[data-step-prompt="${index}"]`).value.trim(),
+      }));
+      lesson.questions = lesson.questions.map((question, index) => {
+        const next = {
+          text: document.querySelector(`[data-question-text="${index}"]`).value.trim(),
+          hint: document.querySelector(`[data-question-hint="${index}"]`).value.trim() || null,
+          answer: question.answer,
+          letters: question.letters,
+          image_prompt: question.image_prompt,
+          options: question.options || [],
+        };
+        const answer = document.querySelector(`[data-question-answer="${index}"]`);
+        if (answer) next.answer = answer.value.trim();
+        const letters = document.querySelector(`[data-question-letters="${index}"]`);
+        if (letters) next.letters = letters.value.trim().split(/\s+/).filter(Boolean);
+        const prompt = document.querySelector(`[data-question-prompt="${index}"]`);
+        if (prompt) next.image_prompt = prompt.value.trim();
+        if (question.options && question.options.length) {
+          next.options = question.options.map((option, optionIndex) => ({
+            text: document.querySelector(`[data-option-text="${index}-${optionIndex}"]`).value.trim(),
+            is_correct: document.querySelector(`[data-option-correct="${index}-${optionIndex}"]`).checked,
+          }));
+          const correct = next.options.find((option) => option.is_correct);
+          next.answer = correct ? correct.text : next.answer;
+        }
+        return next;
+      });
+      return lesson;
+    }
+
+    async function saveEdits(quiet) {
+      if (!job || !job.can_edit || !document.querySelector("[data-step-title]")) return job;
+      const response = await fetch("/studio/jobs/" + jobId + "/lesson", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectLesson()),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail || "Could not save edits");
+      job = body;
+      dirty = false;
+      if (!quiet) render(job, false);
+      setButtons();
+      return body;
+    }
+
+    async function rewrite(part, index) {
+      try {
+        if (dirty) await saveEdits();
+        noticeEl.textContent = "Rewriting that one piece…";
+        const response = await fetch("/studio/jobs/" + jobId + "/rewrite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ part, index }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.detail || "Could not rewrite");
+        job = body;
+        dirty = false;
+        render(job, false);
+        setButtons();
+        noticeEl.textContent = "That piece was rewritten. The rest of the lesson stayed the same.";
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    }
+
+    async function revise(part, index) {
+      try {
+        if (dirty) await saveEdits();
+        noticeEl.textContent = "Remaking only that piece…";
+        const response = await fetch("/studio/jobs/" + jobId + "/revise", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ part, index }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.detail || "Could not remake that piece");
+        job = body;
+        dirty = false;
+        showStage("generate");
+        if (timer) clearTimeout(timer);
+        poll();
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    }
+
+    function pickReplace(part, index, accept) {
+      replaceTarget = { part, index };
+      replaceInput.accept = accept;
+      replaceInput.value = "";
+      replaceInput.click();
+    }
+
+    replaceInput.onchange = async () => {
+      if (!replaceInput.files[0] || !replaceTarget) return;
+      try {
+        if (dirty) await saveEdits();
+        const body = new FormData();
+        body.append("part", replaceTarget.part);
+        if (replaceTarget.index != null) body.append("index", String(replaceTarget.index));
+        body.append("file", replaceInput.files[0]);
+        const response = await fetch("/studio/jobs/" + jobId + "/media", { method: "POST", body });
+        const next = await response.json();
+        if (!response.ok) throw new Error(next.detail || "Could not replace that file");
+        job = next;
+        dirty = false;
+        render(job, false);
+        noticeEl.textContent = "Media replaced.";
+        errorEl.textContent = job.error || "";
+        setButtons();
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    };
+
+    function esc(value) {
+      return String(value).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+    }
+
+    document.querySelector("#redraw-thumb").onclick = () => revise("thumbnail");
+    document.querySelector("#remake-video").onclick = () => revise("video");
+    document.querySelector("#replace-thumb").onclick = () => pickReplace("thumbnail", null, "image/png,image/jpeg,image/webp");
+    document.querySelector("#replace-video").onclick = () => pickReplace("video", null, "video/mp4");
+    document.querySelector("#back").onclick = () => showStage("review");
+    document.querySelector("#next").onclick = async () => {
+      try {
+        if (dirty) await saveEdits();
+        showStage("check");
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    };
+    document.querySelector("#again").onclick = async () => {
+      if (!confirm("Rebuild the whole lesson? This replaces the current text, pictures, and video.")) return;
+      const response = await fetch("/studio/jobs/" + jobId + "/again", { method: "POST" });
+      const body = await response.json();
+      if (!response.ok) { errorEl.textContent = body.detail || "Could not rebuild"; return; }
+      dirty = false;
+      showStage("generate");
+      if (timer) clearTimeout(timer);
+      poll();
+    };
+    document.querySelector("#save").onclick = async () => {
+      if (!categoryId) { errorEl.textContent = "Pick a category"; return; }
+      document.querySelector("#save").disabled = true;
+      errorEl.textContent = "";
+      noticeEl.textContent = "Saving to the library. Pictures and video are uploading now.";
+      try {
+        if (dirty) await saveEdits();
+        const response = await fetch("/studio/jobs/" + jobId + "/approve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ category_id: Number(categoryId), lesson: collectLesson() }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.detail || "Could not save");
+        noticeEl.textContent = "Saved to the library.";
+        localStorage.removeItem("studio_job");
+        job.status = "saved";
+        job.can_save = false;
+        job.can_edit = false;
+        render(job, false);
+        setButtons();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        document.querySelector("#save").disabled = false;
+      }
+    };
+
+    window.addEventListener("pagehide", () => {
+      if (jobId && (!job || job.status !== "saved")) {
+        navigator.sendBeacon("/studio/jobs/" + jobId + "/draft");
+      }
+    });
+
+    showStage("upload");
+    if (!opened) loadDrafts();
+  </script>
+</body>
+</html>

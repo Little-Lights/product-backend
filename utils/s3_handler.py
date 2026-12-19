@@ -29,7 +29,10 @@ _endpoint_is_private = (
     and "r2.dev" not in R2_ENDPOINT_URL
     and (not R2_ACCOUNT_ID or R2_ENDPOINT_URL.startswith(f"https://{R2_ACCOUNT_ID}."))
 )
-_credentials_present = bool(R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME and _endpoint_is_private)
+_key_shape_ok = len(R2_ACCESS_KEY_ID) == 32
+if R2_ACCESS_KEY_ID and not _key_shape_ok:
+    print("R2 access key length is invalid")
+_credentials_present = bool(R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME and _endpoint_is_private and _key_shape_ok)
 _enabled_flag = os.getenv("R2_ENABLED")
 if _enabled_flag is None:
     R2_ENABLED = _credentials_present
@@ -339,14 +342,13 @@ def upload_local_file_to_s3(file_path, directory="images", compress: bool = True
         compress: Whether to compress the file before uploading
 
     Returns:
-        Object key if successful, file_path as fallback
+        Object key if successful
     """
     if not R2_ENABLED or not s3_client:
-        return file_path  # Return the local path if R2 is not enabled
+        raise RuntimeError("R2 is not configured")
 
     if not os.path.exists(file_path):
-        print(f"File not found: {file_path}")
-        return file_path
+        raise RuntimeError(f"File not found: {file_path}")
 
     try:
         # Generate a unique filename
@@ -357,7 +359,7 @@ def upload_local_file_to_s3(file_path, directory="images", compress: bool = True
         # Create the full object key with directory prefix
         object_key = _safe_object_key(f"{directory}/{unique_filename}")
         if not object_key:
-            return file_path
+            raise RuntimeError("Could not build a safe R2 object key")
 
         # Read and potentially compress the file
         with open(file_path, "rb") as file_obj:
@@ -408,7 +410,16 @@ def upload_local_file_to_s3(file_path, directory="images", compress: bool = True
             else:
                 content_type = "image/png" if directory == "images" else "application/octet-stream"
         else:
-            content_type = "image/png" if directory == "images" else "application/octet-stream"
+            if file_extension in [".jpg", ".jpeg"]:
+                content_type = "image/jpeg"
+            elif file_extension == ".png":
+                content_type = "image/png"
+            elif file_extension == ".webp":
+                content_type = "image/webp"
+            elif file_extension == ".mp4":
+                content_type = "video/mp4"
+            else:
+                content_type = "application/octet-stream"
 
         s3_client.put_object(
             Bucket=R2_BUCKET_NAME,
@@ -421,4 +432,4 @@ def upload_local_file_to_s3(file_path, directory="images", compress: bool = True
 
     except Exception as e:
         print(f"Error uploading to R2: {type(e).__name__}")
-        return file_path  # Return the local path as fallback
+        raise RuntimeError("Could not upload the file to R2") from e

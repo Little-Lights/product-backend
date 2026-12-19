@@ -35,7 +35,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.add_middleware(HTTPSRedirectMiddleware)
+#app.add_middleware(HTTPSRedirectMiddleware)
 
 static_path = Path("static")
 static_path.mkdir(exist_ok=True)
@@ -75,6 +75,7 @@ from routers import (
     game_play,
     games,
     learning,
+    studio,
     learning_extra,
     notes,
     profile_photo,
@@ -101,6 +102,9 @@ app.include_router(family.router)
 app.include_router(child.router)
 app.include_router(learning_extra.router)
 app.include_router(learning.router)
+app.include_router(studio.router)
+from studio.engine import fail_interrupted_jobs
+fail_interrupted_jobs()
 app.include_router(game_play.router)
 app.include_router(games.router)
 
