@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from db.models import Child, Game, GameAttempt, GameHintUse, GameQuestion, MiniGamePlay, User, get_db
 from routers.child import require_access, require_verified
-from routers.games import CHOICE_TYPES, HINT_COST, apply_first_points, game_dict, game_type_of, grade_answers, norm
+from routers.games import CHOICE_TYPES, HINT_COST, apply_first_points, game_dict, grade_answers, norm, question_type_of
 from schemas.games import MiniHint, MiniSubmit, PlaySubmit
 from schemas.learning_extra import AnswerCheck, HintUse
 from utils.auth import get_current_user
@@ -93,14 +93,13 @@ async def use_hint(
     question: Any = db.query(GameQuestion).filter(GameQuestion.id == question_id).first()
     if question is None or not question.hint:
         return error_response(status.HTTP_404_NOT_FOUND, "Hint not found", "hint_not_found")
-    game_type = game_type_of(question.game)
     recorded = False
     if _completed(db, child.id, question.game_id) is None and not _pending_hints(db, child.id, [question.id]):
         db.add(GameHintUse(child_id=child.id, question_id=question.id))
         db.commit()
         recorded = True
     show_option_id = None
-    if game_type in CHOICE_TYPES:
+    if question_type_of(question) in CHOICE_TYPES:
         show_option_id = next((option.id for option in question.options if option.is_correct), None)
     return {
         "question_id": question.id,
@@ -127,7 +126,7 @@ async def check_answer(
     question: Any = db.query(GameQuestion).filter(GameQuestion.id == question_id).first()
     if question is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Question not found", "question_not_found")
-    if game_type_of(question.game) in CHOICE_TYPES:
+    if question_type_of(question) in CHOICE_TYPES:
         if not data.option_id:
             return error_response(status.HTTP_400_BAD_REQUEST, "Choice questions need an option", "option_required")
         option = next((item for item in question.options if item.id == data.option_id), None)
@@ -191,7 +190,6 @@ async def submit_play(
     game: Any = db.query(Game).filter(Game.skill_id == data.skill_id).first()
     if game is None:
         raise HTTPException(status_code=404, detail="Game not found")
-    game_type = game_type_of(game)
     questions = {question.id: question for question in game.questions}
     if set(question_ids) != set(questions):
         raise HTTPException(status_code=400, detail="Answer every question in the game once")
@@ -202,7 +200,7 @@ async def submit_play(
         GameHintUse.question_id.in_(question_ids),
     ).all()
     pending_hints = {row[0] for row in hint_rows}
-    graded = grade_answers(game_type, questions, data.answers, pending_hints)
+    graded = grade_answers(questions, data.answers, pending_hints)
     won = _won(graded["correct_answers"], len(questions))
 
     previous = db.query(GameAttempt).filter(

@@ -21,15 +21,28 @@ class QuestionIn(BaseModel):
     answer: Optional[str] = None
     letters: Optional[List[str]] = None
     options: Optional[List[OptionIn]] = None
+    question_type: Optional[GameType] = None
+
+    @field_validator("question_type", mode="before")
+    @classmethod
+    def parse_question_type(cls, value):
+        if value in (None, ""):
+            return None
+        parsed = _enum_name_or_value(GameType, value)
+        if parsed == GameType.HYBRID:
+            raise ValueError("A question type cannot be HYBRID")
+        return parsed
 
 
 class GameCreate(BaseModel):
-    game_type: GameType
+    game_type: Optional[GameType] = None
     questions: List[QuestionIn]
 
     @field_validator("game_type", mode="before")
     @classmethod
     def parse_type(cls, value):
+        if value in (None, ""):
+            return None
         return _enum_name_or_value(GameType, value)
 
 

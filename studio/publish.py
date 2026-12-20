@@ -2,6 +2,7 @@ from pathlib import Path
 
 from db.models import Category, Game, GameOption, GameQuestion, GameType, SessionLocal, Skill, Step
 from studio.engine import ROOT, _lesson_complete, _read, _write, update_lesson
+from studio.lesson import normalize_lesson
 from utils.s3_handler import R2_ENABLED, upload_local_file_to_s3
 
 
@@ -29,7 +30,7 @@ def approve(job_id: str, category_id: int, lesson_payload: dict = None) -> dict:
         raise RuntimeError("Wait for the current redraw to finish")
     if not _lesson_complete(job):
         raise RuntimeError("The lesson is not ready to save")
-    lesson = job["lesson"]
+    lesson = normalize_lesson(job["lesson"])
     folder = ROOT / job_id
     thumbnail_url = _store(folder / job["media"]["thumbnail"], "image")
     video_url = _store(folder / job["media"]["video"], "video")
@@ -70,29 +71,33 @@ def approve(job_id: str, category_id: int, lesson_payload: dict = None) -> dict:
                 description=step["description"],
                 thumbnail_url=step_urls[index],
             ))
-        game_type = GameType[lesson["game_type"]]
-        game = Game(skill_id=skill.id, game_type=game_type)
+        game = Game(skill_id=skill.id)
         db.add(game)
         db.flush()
-        choice = game_type in (GameType.QUIZ, GameType.IMAGE_GUESS)
         for index, question in enumerate(lesson["questions"]):
-            image_url = question_urls[index]
+            question_type = GameType[question["question_type"]]
+            choice = question_type in (GameType.QUIZ, GameType.IMAGE_GUESS)
+            image_url = question_urls[index] if question_type == GameType.IMAGE_GUESS else None
+            if question_type == GameType.IMAGE_GUESS and not image_url:
+                raise RuntimeError("Each picture question needs a generated picture")
             row = GameQuestion(
                 game_id=game.id,
+                question_type=question_type,
                 text=question["text"],
                 hint=question.get("hint"),
                 answer=None if choice else question.get("answer"),
-                letters=question.get("letters") if game_type == GameType.SPELLING else None,
+                letters=question.get("letters") if question_type == GameType.SPELLING else None,
                 image_url=image_url,
             )
             db.add(row)
             db.flush()
-            for option in question.get("options") or []:
-                db.add(GameOption(
-                    question_id=row.id,
-                    text=option["text"],
-                    is_correct=bool(option["is_correct"]),
-                ))
+            if choice:
+                for option in question.get("options") or []:
+                    db.add(GameOption(
+                        question_id=row.id,
+                        text=option["text"],
+                        is_correct=bool(option["is_correct"]),
+                    ))
         db.commit()
         job["status"] = "saved"
         job["skill_id"] = skill.id

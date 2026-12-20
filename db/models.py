@@ -401,6 +401,7 @@ class GameType(enum.IntEnum):
     SPELLING= 2
     DRAWING= 3
     IMAGE_GUESS= 4
+    HYBRID= 5
 
 
 class Game(Base):
@@ -408,7 +409,6 @@ class Game(Base):
 
     id= Column(Integer, primary_key=True)
     skill_id= Column(Integer, ForeignKey('skills.id', ondelete="CASCADE"), unique=True, nullable=False)
-    game_type= Column(Enum(GameType), nullable=False)
 
     created_at= Column(DateTime, default=datetime.now)
     updated_at= Column(DateTime, default=datetime.now, onupdate=datetime.now)
@@ -432,6 +432,7 @@ class GameQuestion(Base):
     hint= Column(Text, nullable=True)
     answer= Column(String(255), nullable=True)
     letters= Column(JSON, nullable=True)
+    question_type= Column(Enum(GameType), nullable=False)
 
     created_at= Column(DateTime, default=datetime.now)
 

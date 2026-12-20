@@ -31,7 +31,7 @@ def skill_dict(skill: Skill, with_steps: bool = False):
         "video_url": get_file_url(skill.video_url) if skill.video_url else None,
         "categories": skill.categories or [],
         "step_count": len(skill.steps),
-        "game_type": skill.game.game_type.name if skill.game and skill.game.game_type else None,
+        "has_game": skill.game is not None,
     }
     if with_steps:
         data["steps"] = [step_dict(step) for step in skill.steps]

@@ -11,7 +11,7 @@ from openai import OpenAI
 from PIL import Image
 
 from db.models import Category, SessionLocal
-from studio.lesson import GameKind, LessonDraft, QuestionDraft, StepDraft
+from studio.lesson import GameKind, LessonDraft, QuestionDraft, StepDraft, normalize_lesson
 from studio.media import _missing_env, higgsfield_image, higgsfield_video
 
 ROOT = Path("studio_drafts")
@@ -30,15 +30,19 @@ Lesson writing:
 - each step title is short; each step description tells the child what to do
 - every question needs a short hint that helps without giving the answer away
 
-Game type:
-- a word or name to remember: SPELLING
-- a letter, shape, or motion to copy: DRAWING
-- something to recognize in a picture: IMAGE_GUESS
-- otherwise: QUIZ
-Every question uses that one type.
-Quiz and image guess: 4 questions, 4 options, one correct.
-Spelling: answer is the word; letters include every letter plus a few extras.
-Drawing: answer is the letter or short word to trace, in teaching order.
+Game:
+- write 4 questions
+- each question has its own question_type
+- mix the types; do not make every question the same kind
+- include at least one QUIZ question and one IMAGE_GUESS question
+- use SPELLING only for a word or name the child should remember
+- use DRAWING only for a letter, shape, or motion to copy
+- QUIZ: question text and 4 text options, one correct, no picture
+- IMAGE_GUESS: a picture, question text, and 4 text options, one correct
+- options are always text; never put pictures on options
+- SPELLING: answer is the word; letters include every letter plus a few extras
+- DRAWING: answer is the letter or short word to trace, in teaching order
+- do not set a type on the game; the game is only the set of questions
 
 Narration:
 - calm adult male voice, spoken to a child
@@ -58,7 +62,7 @@ Visual bible, used for every picture and every video shot:
 
 thumbnail_prompt: the lesson's main moment, using the visual bible.
 Each step thumbnail_prompt: that step's exact action, same characters, same place.
-Each image_prompt, when needed: the thing the child must recognize, same visual bible.
+Each IMAGE_GUESS image_prompt: the thing the child must recognize, same visual bible.
 scene_prompts: three shots in story order, same characters, same place, each shot a different action from the lesson.
 """
 _CLIENT = None
@@ -147,7 +151,7 @@ def public_job(job: dict) -> dict:
     if folder.exists():
         for path in sorted(folder.glob("question-*.png")):
             questions.setdefault(path.stem.split("-", 1)[1], path.name)
-    lesson = job.get("lesson")
+    lesson = normalize_lesson(job.get("lesson")) if job.get("lesson") else None
     return {
         "id": job["id"],
         "status": job["status"],
@@ -175,14 +179,15 @@ def public_job(job: dict) -> dict:
 
 
 def _lesson_complete(job: dict) -> bool:
-    lesson = job.get("lesson") or {}
+    lesson = normalize_lesson(job.get("lesson") or {})
     media = job.get("media") or {}
     if not lesson or not media.get("thumbnail") or not media.get("video"):
         return False
     if len(media.get("steps") or {}) < len(lesson.get("steps") or []):
         return False
-    if lesson.get("game_type") == GameKind.IMAGE_GUESS.value:
-        if len(media.get("questions") or {}) < len(lesson.get("questions") or []):
+    pictures = media.get("questions") or {}
+    for index, question in enumerate(lesson.get("questions") or []):
+        if question.get("question_type") == GameKind.IMAGE_GUESS.value and str(index) not in pictures:
             return False
     return True
 
@@ -250,8 +255,7 @@ def retry_job(job_id: str) -> dict:
             raise RuntimeError("This lesson is still being made")
         if job["status"] not in ("ready", "failed"):
             raise RuntimeError("This lesson is still being made")
-        if job.get("lesson"):
-            job["locked_type"] = job["lesson"]["game_type"]
+        job["locked_type"] = None
         job["status"] = "writing"
         job["error"] = None
         job["skill_id"] = None
@@ -324,9 +328,8 @@ def update_lesson(job_id: str, payload: dict) -> dict:
             raise RuntimeError("The lesson text is not ready yet")
         current = dict(job["lesson"])
         incoming = dict(payload or {})
-        incoming["game_type"] = current["game_type"]
         incoming["category_name"] = incoming.get("category_name") or current.get("category_name") or ""
-        lesson = LessonDraft.model_validate(incoming)
+        lesson = LessonDraft.model_validate(normalize_lesson(incoming))
         job["lesson"] = lesson.model_dump(mode="json")
         _save(job)
         return public_job(job)
@@ -390,10 +393,11 @@ def revise_media(job_id: str, part: str, index: int = None) -> dict:
             if index is None or index < 0 or index >= len(lesson["steps"]):
                 raise RuntimeError("That step is not in this lesson")
         elif part == "question":
-            if lesson["game_type"] != GameKind.IMAGE_GUESS.value:
-                raise RuntimeError("Only image-guess questions have pictures")
+            lesson = normalize_lesson(lesson)
             if index is None or index < 0 or index >= len(lesson["questions"]):
                 raise RuntimeError("That question is not in this lesson")
+            if lesson["questions"][index].get("question_type") != GameKind.IMAGE_GUESS.value:
+                raise RuntimeError("Only a picture question has a picture")
         else:
             raise RuntimeError("Redraw the thumbnail, a step, a question picture, or the video")
         job["working"] = {"part": part, "index": index}
@@ -414,7 +418,7 @@ def replace_media(job_id: str, part: str, index: int, filename: str, raw: bytes)
         _require_editable(job)
         if job.get("working") or job["status"] in _ACTIVE:
             raise RuntimeError("Wait until this lesson finishes generating")
-        lesson = job.get("lesson") or {}
+        lesson = normalize_lesson(job.get("lesson") or {})
         folder = ROOT / job_id
         media = job.get("media") or {"thumbnail": None, "video": None, "steps": {}, "questions": {}}
         if part == "video":
@@ -455,10 +459,10 @@ def _image_name(part: str, index: int, lesson: dict) -> str:
             raise RuntimeError("That step is not in this lesson")
         return f"step-{index}.png"
     if part == "question":
-        if lesson.get("game_type") != GameKind.IMAGE_GUESS.value:
-            raise RuntimeError("Only image-guess questions have pictures")
         if index is None or index < 0 or index >= len(lesson.get("questions") or []):
             raise RuntimeError("That question is not in this lesson")
+        if (lesson.get("questions") or [])[index].get("question_type") != GameKind.IMAGE_GUESS.value:
+            raise RuntimeError("Only a picture question has a picture")
         return f"question-{index}.png"
     raise RuntimeError("Replace the thumbnail, a step picture, a question picture, or the video")
 
@@ -520,8 +524,7 @@ def _run(job_id: str) -> None:
             job["working"] = None
             _save(job)
             source = job["source_text"]
-            locked_type = job.get("locked_type")
-        lesson = _write_lesson(source, locked_type)
+        lesson = _write_lesson(source)
         with _LOCK:
             job = _read(job_id)
             job["lesson"] = lesson.model_dump(mode="json")
@@ -545,15 +548,16 @@ def _run(job_id: str) -> None:
                 job["media"]["steps"] = dict(step_files)
                 _save(job)
         question_files = {}
-        if lesson.game_type == GameKind.IMAGE_GUESS:
-            for index, question in enumerate(lesson.questions):
-                image = folder / f"question-{index}.png"
-                higgsfield_image(question.image_prompt, image, aspect_ratio="1:1")
-                question_files[str(index)] = image.name
-                with _LOCK:
-                    job = _read(job_id)
-                    job["media"]["questions"] = dict(question_files)
-                    _save(job)
+        for index, question in enumerate(lesson.questions):
+            if question.question_type != GameKind.IMAGE_GUESS:
+                continue
+            image = folder / f"question-{index}.png"
+            higgsfield_image(question.image_prompt, image, aspect_ratio="1:1")
+            question_files[str(index)] = image.name
+            with _LOCK:
+                job = _read(job_id)
+                job["media"]["questions"] = dict(question_files)
+                _save(job)
         with _LOCK:
             job = _read(job_id)
             current = LessonDraft.model_validate(job["lesson"]) if job.get("lesson") else lesson
@@ -657,17 +661,20 @@ def _video_prompt(lesson: LessonDraft) -> str:
     )
 
 
-def _write_lesson(source: str, locked_type: str) -> LessonDraft:
+def _write_lesson(source: str) -> LessonDraft:
     categories = existing_categories()
     names = ", ".join(item["name"] for item in categories)
-    lock = f" The game type is already chosen: {locked_type}. Do not change it." if locked_type else ""
     lesson = _parse(
         LessonDraft,
-        _RULES + lock + f" Existing categories: {names}.",
+        _RULES + f" Existing categories: {names}.",
         source,
     )
-    if locked_type and lesson.game_type.value != locked_type:
-        raise RuntimeError("The lesson changed game type. Try again.")
+    if len({question.question_type for question in lesson.questions}) < 2:
+        lesson = _parse(
+            LessonDraft,
+            _RULES + f" Existing categories: {names}. The last draft used only one question type. Mix at least one QUIZ question and one IMAGE_GUESS question.",
+            source,
+        )
     allowed = {item["name"].lower(): item["name"] for item in categories}
     lesson.category_name = allowed.get((lesson.category_name or "").strip().lower(), "")
     return lesson
@@ -693,11 +700,11 @@ def _rewrite_step(source: str, lesson: LessonDraft, index: int) -> StepDraft:
 def _rewrite_question(source: str, lesson: LessonDraft, index: int) -> QuestionDraft:
     question = _parse(
         QuestionDraft,
-        f"Rewrite only this one {lesson.game_type.value} question for a children's practice game. "
-        "Keep the same game type and the same teaching point. "
-            "Quiz and image guess: exactly 4 options and one correct. "
-            "Write a short hint that helps without giving the answer away. "
-            "Image guess also needs a detailed picture prompt with the same characters and no text. "
+        f"Rewrite only this one {lesson.questions[index].question_type.value} question for a children's practice game. "
+        "Keep the same question_type and the same teaching point. "
+        "Quiz and image guess: exactly 4 text options and one correct. Options never have pictures. "
+        "Write a short hint that helps without giving the answer away. "
+        "A picture question also needs a detailed picture prompt with the same characters and no text. "
         "Spelling: answer is the word, letters include every letter plus a few extras. "
         "Drawing: answer is the letter or short word to trace.",
         (
@@ -707,6 +714,7 @@ def _rewrite_question(source: str, lesson: LessonDraft, index: int) -> QuestionD
         ),
         effort="low",
     )
+    question.question_type = lesson.questions[index].question_type
     checked = lesson.model_copy(deep=True)
     checked.questions[index] = question
     LessonDraft.model_validate(checked.model_dump())

@@ -79,7 +79,6 @@ class LessonIn(BaseModel):
     narration: str
     scene_prompts: list
     steps: list
-    game_type: str
     questions: list
 
 

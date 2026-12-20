@@ -76,11 +76,11 @@ class ScheduleSkillChildAdmin(BaseAdmin, model=ScheduleSkillChild):
 
 
 class GameAdmin(BaseAdmin, model=Game):
-    column_list = [Game.id, Game.skill_id, Game.game_type]
+    column_list = [Game.id, Game.skill_id]
 
 
 class GameQuestionAdmin(BaseAdmin, model=GameQuestion):
-    column_list = [GameQuestion.id, GameQuestion.game_id, GameQuestion.text]
+    column_list = [GameQuestion.id, GameQuestion.game_id, GameQuestion.question_type, GameQuestion.text]
 
 
 class GameOptionAdmin(BaseAdmin, model=GameOption):

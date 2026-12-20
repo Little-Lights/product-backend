@@ -47,7 +47,7 @@
     .media { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
-    input:not([type=radio]):not([type=file]):not([type=checkbox]), textarea { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font: inherit; background: white; }
+    input:not([type=radio]):not([type=file]):not([type=checkbox]), textarea, select { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font: inherit; background: white; }
     textarea { min-height: 84px; resize: vertical; }
     button { border: 0; border-radius: 999px; padding: 10px 14px; font: inherit; cursor: pointer; background: var(--ink); color: white; }
     button.secondary { background: white; color: var(--ink); border: 1px solid var(--line); }
@@ -176,7 +176,7 @@
       </div>
 
       <div class="panel" id="panel-game" hidden>
-        <div class="card"><h2 id="game">Game</h2></div>
+        <div class="card"><h2 id="game">Quiz</h2><p class="muted">Each question can be text, a picture, spelling, or drawing.</p></div>
         <div id="questions"></div>
       </div>
     </section>
@@ -472,10 +472,10 @@
       if (current.media.video) video.src = current.media.video;
       else video.removeAttribute("src");
       document.querySelector("#video-wait").hidden = Boolean(current.media.video);
-      document.querySelector("#game").textContent = lesson.game_type;
+      document.querySelector("#game").textContent = "Quiz";
       fillCategories(current);
       const locked = current.status === "saved";
-      document.querySelectorAll("#stage-review input, #stage-review textarea").forEach((field) => {
+      document.querySelectorAll("#stage-review input, #stage-review textarea, #stage-review select").forEach((field) => {
         field.disabled = locked;
       });
       if (stage === "check") renderCheck(current);
@@ -532,9 +532,13 @@
       bindPartButtons();
     }
 
+    function questionKind(question) {
+      return question.question_type || "QUIZ";
+    }
+
     function renderQuestions(current) {
-      const game = current.lesson.game_type;
       document.querySelector("#questions").innerHTML = current.lesson.questions.map((question, index) => {
+        const kind = questionKind(question);
         const picture = (current.media.questions || {})[String(index)];
         const options = (question.options || []).map((option, optionIndex) => `
           <div class="option">
@@ -543,22 +547,53 @@
           </div>`).join("");
         return `<article class="card" data-question="${index}">
           <h3>Question ${index + 1}</h3>
-          ${game === "IMAGE_GUESS" ? (picture ? `<img src="${picture}" alt="">` : `<div class="wait">No picture yet</div>`) : ""}
-          ${game === "IMAGE_GUESS" ? `<div class="actions"><button type="button" class="secondary" data-busy data-replace-question="${index}">Replace picture</button><button type="button" class="secondary" data-busy data-redraw-question="${index}">Redraw</button></div>` : ""}
+          <label>Question type</label>
+          <select data-question-type="${index}">
+            <option value="QUIZ" ${kind === "QUIZ" ? "selected" : ""}>Text and options</option>
+            <option value="IMAGE_GUESS" ${kind === "IMAGE_GUESS" ? "selected" : ""}>Picture, text, and options</option>
+            <option value="SPELLING" ${kind === "SPELLING" ? "selected" : ""}>Spelling</option>
+            <option value="DRAWING" ${kind === "DRAWING" ? "selected" : ""}>Drawing</option>
+          </select>
+          ${kind === "IMAGE_GUESS" ? (picture ? `<img src="${picture}" alt="">` : `<div class="wait">No picture yet</div>`) : ""}
+          ${kind === "IMAGE_GUESS" ? `<div class="actions"><button type="button" class="secondary" data-busy data-replace-question="${index}">Replace picture</button><button type="button" class="secondary" data-busy data-redraw-question="${index}">Redraw</button></div>` : ""}
           <label>Question</label>
           <textarea data-question-text="${index}">${esc(question.text)}</textarea>
           <label>Hint</label>
           <input data-question-hint="${index}" value="${esc(question.hint || "")}">
-          ${game === "QUIZ" || game === "IMAGE_GUESS" ? options : ""}
-          ${game === "SPELLING" || game === "DRAWING" ? `<label>Answer</label><input data-question-answer="${index}" value="${esc(question.answer || "")}">` : ""}
-          ${game === "SPELLING" ? `<label>Letter tiles</label><input data-question-letters="${index}" value="${esc((question.letters || []).join(" "))}">` : ""}
-          ${game === "IMAGE_GUESS" ? `<details><summary>Picture instruction</summary><textarea data-question-prompt="${index}">${esc(question.image_prompt || "")}</textarea></details>` : ""}
+          ${kind === "QUIZ" || kind === "IMAGE_GUESS" ? options : ""}
+          ${kind === "SPELLING" || kind === "DRAWING" ? `<label>Answer</label><input data-question-answer="${index}" value="${esc(question.answer || "")}">` : ""}
+          ${kind === "SPELLING" ? `<label>Letter tiles</label><input data-question-letters="${index}" value="${esc((question.letters || []).join(" "))}">` : ""}
+          ${kind === "IMAGE_GUESS" ? `<details open><summary>Picture instruction</summary><textarea data-question-prompt="${index}">${esc(question.image_prompt || "")}</textarea></details>` : ""}
           <div class="actions">
             <button type="button" class="secondary" data-busy data-rewrite-question="${index}">Rewrite this question</button>
           </div>
         </article>`;
       }).join("");
       bindPartButtons();
+      document.querySelectorAll("[data-question-type]").forEach((field) => {
+        field.onchange = () => changeQuestionType(Number(field.dataset.questionType), field.value);
+      });
+    }
+
+    function changeQuestionType(index, kind) {
+      if (!job || !job.lesson) return;
+      try { job.lesson = collectLesson(); } catch (err) {}
+      const question = job.lesson.questions[index];
+      question.question_type = kind;
+      if ((kind === "QUIZ" || kind === "IMAGE_GUESS") && !(question.options || []).length) {
+        question.options = [
+          { text: "", is_correct: true },
+          { text: "", is_correct: false },
+          { text: "", is_correct: false },
+          { text: "", is_correct: false },
+        ];
+      }
+      if (kind === "IMAGE_GUESS" && !question.image_prompt) {
+        question.image_prompt = question.text || "";
+      }
+      dirty = true;
+      document.querySelector("#game").textContent = "Quiz";
+      renderQuestions({ ...job, lesson: job.lesson });
     }
 
     function refreshMedia(current) {
@@ -610,7 +645,7 @@
       if (current.media.video) video.src = current.media.video;
       else video.removeAttribute("src");
       document.querySelector("#check-steps").innerHTML = "<h3>Steps</h3>" + lesson.steps.map((step, index) => `<p><strong>${index + 1}. ${esc(step.title)}</strong> ${esc(step.description)}</p>`).join("");
-      document.querySelector("#check-game").innerHTML = `<h3>${esc(lesson.game_type)}</h3>` + lesson.questions.map((question, index) => `<p><strong>${index + 1}. ${esc(question.text)}</strong></p>`).join("");
+      document.querySelector("#check-game").innerHTML = "<h3>Quiz</h3>" + lesson.questions.map((question, index) => `<p><strong>${index + 1}. ${esc(questionKind(question))}</strong> ${esc(question.text)}</p>`).join("");
       fillCategories(current);
     }
 
@@ -633,7 +668,9 @@
         thumbnail_prompt: document.querySelector(`[data-step-prompt="${index}"]`).value.trim(),
       }));
       lesson.questions = lesson.questions.map((question, index) => {
+        const kindField = document.querySelector(`[data-question-type="${index}"]`);
         const next = {
+          question_type: kindField ? kindField.value : questionKind(question),
           text: document.querySelector(`[data-question-text="${index}"]`).value.trim(),
           hint: document.querySelector(`[data-question-hint="${index}"]`).value.trim() || null,
           answer: question.answer,
@@ -647,16 +684,22 @@
         if (letters) next.letters = letters.value.trim().split(/\s+/).filter(Boolean);
         const prompt = document.querySelector(`[data-question-prompt="${index}"]`);
         if (prompt) next.image_prompt = prompt.value.trim();
-        if (question.options && question.options.length) {
-          next.options = question.options.map((option, optionIndex) => ({
+        if (next.question_type === "QUIZ" || next.question_type === "IMAGE_GUESS") {
+          const source = (question.options && question.options.length) ? question.options : next.options;
+          next.options = source.map((option, optionIndex) => ({
             text: document.querySelector(`[data-option-text="${index}-${optionIndex}"]`).value.trim(),
             is_correct: document.querySelector(`[data-option-correct="${index}-${optionIndex}"]`).checked,
           }));
           const correct = next.options.find((option) => option.is_correct);
-          next.answer = correct ? correct.text : next.answer;
+          next.answer = correct && correct.text ? correct.text : next.answer;
+        } else {
+          next.options = [];
         }
+        if (next.question_type !== "IMAGE_GUESS") next.image_prompt = null;
+        if (next.question_type !== "SPELLING") next.letters = null;
         return next;
       });
+      delete lesson.game_type;
       return lesson;
     }
 

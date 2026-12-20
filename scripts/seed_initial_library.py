@@ -26,7 +26,7 @@ Mapping (JSON key -> table.column). Keys with no column are not stored.
     steps[].title                -> steps.title
     steps[].description          -> steps.description
     steps[].thumbnail            -> steps.thumbnail_url left empty
-    game.type                    -> games.game_type       QUIZ / SPELLING / IMAGE_GUESS
+    game.type                    -> game_questions.question_type  QUIZ / SPELLING / IMAGE_GUESS
     questions[].prompt           -> game_questions.text
     questions[].hint             -> game_questions.hint
     questions[].answer           -> game_questions.answer (SPELLING only)
@@ -155,7 +155,7 @@ def validate_library(data: dict[str, Any]) -> None:
             if not isinstance(game, dict):
                 raise ValueError(f"{title} has no game")
             game_type = game.get("type")
-            if game_type not in GameType.__members__:
+            if game_type not in GameType.__members__ or game_type == "HYBRID":
                 raise ValueError(f"{title} has unknown game type {game_type!r}")
             questions = game.get("questions")
             if not isinstance(questions, list) or not questions:
@@ -317,14 +317,16 @@ def apply(db: Any, planned: dict[str, Any]) -> None:
                 ))
             db.flush()
 
-            game = Game(skill_id=skill.id, game_type=GameType[lesson["game"]["type"]])
+            game = Game(skill_id=skill.id)
             db.add(game)
             db.flush()
 
             for question in lesson["game"]["questions"]:
-                if lesson["game"]["type"] == "SPELLING":
+                question_type = GameType[question.get("type") or lesson["game"]["type"]]
+                if question_type == GameType.SPELLING:
                     row = GameQuestion(
                         game_id=game.id,
+                        question_type=question_type,
                         text=question["prompt"],
                         hint=question.get("hint"),
                         image_url=None,
@@ -336,6 +338,7 @@ def apply(db: Any, planned: dict[str, Any]) -> None:
                 else:
                     row = GameQuestion(
                         game_id=game.id,
+                        question_type=question_type,
                         text=question["prompt"],
                         hint=question.get("hint"),
                         image_url=None,
@@ -375,17 +378,20 @@ def _check_lesson(db: Any, skill_id: int, lesson: dict[str, Any]) -> None:
     if any(row.thumbnail_url for row in stored_steps):
         raise RuntimeError(f"a step thumbnail was set for {lesson['title']!r}")
 
-    stored_type = getattr(skill.game.game_type, "name", skill.game.game_type) if skill.game else None
-    if stored_type != lesson["game"]["type"]:
+    if not skill.game:
         raise RuntimeError(f"game was not stored for {lesson['title']!r}")
     stored_questions = sorted(skill.game.questions, key=lambda row: row.id)
     file_questions = lesson["game"]["questions"]
     if len(stored_questions) != len(file_questions):
         raise RuntimeError(f"question count does not match for {lesson['title']!r}")
     for stored, source in zip(stored_questions, file_questions):
+        stored_type = getattr(stored.question_type, "name", stored.question_type)
+        expected_type = source.get("type") or lesson["game"]["type"]
+        if stored_type != expected_type:
+            raise RuntimeError(f"question type does not match for {lesson['title']!r}")
         if stored.text != source["prompt"] or stored.hint != source.get("hint") or stored.image_url:
             raise RuntimeError(f"question text does not match for {lesson['title']!r}")
-        if lesson["game"]["type"] == "SPELLING":
+        if expected_type == "SPELLING":
             if stored.answer != source["answer"] or stored.letters != spelling_letters(source["letters"]):
                 raise RuntimeError(f"spelling answer does not match for {lesson['title']!r}")
             if stored.options:
