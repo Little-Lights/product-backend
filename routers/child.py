@@ -77,6 +77,13 @@ def child_dict(child: Child, access: str):
         "categories": child.categories,
         "personalization_questions": child.personalization_questions,
         "badges": child.badges,
+        "pronouns": child.pronouns,
+        "calls_you": child.calls_you,
+        "story": child.story,
+        "story_note": child.story_note,
+        "loves": child.loves,
+        "communication": child.communication,
+        "communication_note": child.communication_note,
         "access": access,
     }
 
@@ -94,7 +101,7 @@ def invitation_dict(invitation: Invitation):
 
 
 @router.post("/")
-async def create_child(
+def create_child(
     data: ChildCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -119,7 +126,7 @@ async def create_child(
 
 
 @router.get("/")
-async def list_children(
+def list_children(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -155,7 +162,7 @@ def visible_children(db: Session, user: User):
 
 
 @router.get("/leaderboard")
-async def get_leaderboard(
+def get_leaderboard(
     limit: int = 10,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -179,7 +186,7 @@ async def get_leaderboard(
 
 
 @router.get("/invitations")
-async def list_invitations(
+def list_invitations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -193,7 +200,7 @@ async def list_invitations(
 
 
 @router.post("/invitations")
-async def create_invitation(
+def create_invitation(
     data: InvitationCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -248,7 +255,7 @@ async def create_invitation(
 
 
 @router.post("/invitations/accept")
-async def accept_invitation(
+def accept_invitation(
     data: InvitationAccept,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -274,7 +281,7 @@ async def accept_invitation(
 
 
 @router.delete("/invitations/{invitation_id}")
-async def revoke_invitation(
+def revoke_invitation(
     invitation_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -289,7 +296,7 @@ async def revoke_invitation(
 
 
 @router.get("/{child_id}/people")
-async def get_child_people(
+def get_child_people(
     child_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -334,7 +341,7 @@ async def get_child_people(
 
 
 @router.get("/{child_id}")
-async def get_child(
+def get_child(
     child_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -419,7 +426,7 @@ async def update_child(
 
 
 @router.delete("/{child_id}")
-async def delete_child(
+def delete_child(
     child_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

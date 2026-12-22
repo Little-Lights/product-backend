@@ -97,7 +97,7 @@ def _bad_tz() -> JSONResponse:
 
 
 @router.get("/children/{child_id}/day", response_model=None)
-async def get_day(
+def get_day(
     child_id: int,
     request: Request,
     on: Optional[date] = None,
@@ -125,7 +125,7 @@ async def get_day(
 
 
 @router.get("/children/{child_id}/week", response_model=None)
-async def get_week(
+def get_week(
     child_id: int,
     start: Optional[date] = None,
     tz: Optional[str] = None,
@@ -148,7 +148,7 @@ async def get_week(
 
 
 @router.post("/occurrences", response_model=None)
-async def mark_occurrence(
+def mark_occurrence(
     data: OccurrenceUpsert,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -196,7 +196,7 @@ async def mark_occurrence(
 
 
 @router.delete("/occurrences/{occurrence_id}", response_model=None)
-async def clear_occurrence(occurrence_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def clear_occurrence(occurrence_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Undo a done or skip tap. Coins already given stay in the jar."""
     require_verified(current_user)
     row: Any = db.query(Occurrence).filter(Occurrence.id == occurrence_id).first()
@@ -209,7 +209,7 @@ async def clear_occurrence(occurrence_id: int, current_user: User = Depends(get_
 
 
 @router.get("/day-items/{item_id}/history", response_model=None)
-async def item_history(
+def item_history(
     item_id: int, limit: int = 10, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     """'Last time, Monday: ...' on the item sheet: recent marks and notes for this item, newest first."""
@@ -241,7 +241,7 @@ def _range(kind: str, day: date) -> tuple:
 
 
 @router.get("/children/{child_id}/summary", response_model=None)
-async def summary(
+def summary(
     child_id: int,
     range_kind: str = "week",
     on: Optional[date] = None,

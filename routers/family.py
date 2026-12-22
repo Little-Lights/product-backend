@@ -129,7 +129,7 @@ def _commit(db: Session) -> Optional[JSONResponse]:
 # ---------- family ----------
 
 @router.get("/family", response_model=None)
-async def get_family(
+def get_family(
     profile_id: Optional[int] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -176,7 +176,7 @@ async def get_family(
 
 
 @router.patch("/family/members/{member_id}", response_model=None)
-async def update_member(
+def update_member(
     member_id: int,
     data: MemberUpdate,
     current_user: User = Depends(get_current_user),
@@ -201,7 +201,7 @@ async def update_member(
 
 
 @router.delete("/family/members/{member_id}", response_model=None)
-async def remove_member(
+def remove_member(
     member_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -220,7 +220,7 @@ async def remove_member(
 
 
 @router.post("/family/leave", response_model=None)
-async def leave_family(
+def leave_family(
     data: LeaveFamily,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -248,7 +248,7 @@ async def leave_family(
 # ---------- invites ----------
 
 @router.get("/invitations/preview", response_model=None)
-async def preview_invitation(code: str, request: Request, db: Session = Depends(get_db)):
+def preview_invitation(code: str, request: Request, db: Session = Depends(get_db)):
     """Public. What an invite is for, before the person signs in. Rate limited per IP."""
     result = rate_limit.hit(db, rate_limit.ip_key("invite_preview", rate_limit.client_ip(request)), *PREVIEW_LIMIT)
     if not result.allowed:
@@ -269,7 +269,7 @@ async def preview_invitation(code: str, request: Request, db: Session = Depends(
 
 
 @router.post("/invitations/{invitation_id}/resend", response_model=None)
-async def resend_invitation(
+def resend_invitation(
     invitation_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -302,7 +302,7 @@ async def resend_invitation(
 
 
 @router.post("/invitations/{invitation_id}/cancel", response_model=None)
-async def cancel_invitation(
+def cancel_invitation(
     invitation_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -330,7 +330,7 @@ async def cancel_invitation(
 # ---------- join requests ----------
 
 @router.post("/invitations/request", status_code=status.HTTP_202_ACCEPTED, response_model=None)
-async def request_invitation(data: InviteRequestCreate, request: Request, db: Session = Depends(get_db)):
+def request_invitation(data: InviteRequestCreate, request: Request, db: Session = Depends(get_db)):
     """Public. Ask a parent to invite you. Same answer whether or not the parent has an account."""
     requester = str(data.requester_email).strip().lower()
     parent = str(data.parent_email).strip().lower()
@@ -365,7 +365,7 @@ async def request_invitation(data: InviteRequestCreate, request: Request, db: Se
 
 
 @router.get("/invite-requests", response_model=None)
-async def list_invite_requests(
+def list_invite_requests(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -387,7 +387,7 @@ def _open_request(db: Session, user: Any, request_id: int) -> Any:
 
 
 @router.post("/invite-requests/{request_id}/approve", status_code=status.HTTP_201_CREATED, response_model=None)
-async def approve_invite_request(
+def approve_invite_request(
     request_id: int,
     data: InviteRequestApprove,
     current_user: User = Depends(get_current_user),
@@ -450,7 +450,7 @@ async def approve_invite_request(
 
 
 @router.post("/invite-requests/{request_id}/decline", response_model=None)
-async def decline_invite_request(
+def decline_invite_request(
     request_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -510,7 +510,7 @@ async def upload_child_avatar(
 
 
 @router.delete("/{child_id}/avatar", response_model=None)
-async def remove_child_avatar(
+def remove_child_avatar(
     child_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -532,7 +532,7 @@ async def remove_child_avatar(
 
 
 @router.put("/{child_id}/avatar/art", response_model=None)
-async def set_child_avatar_art(
+def set_child_avatar_art(
     child_id: int,
     data: AvatarArt,
     current_user: User = Depends(get_current_user),

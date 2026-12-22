@@ -141,7 +141,7 @@ def _status_body(db: Session, profile_id: int) -> dict:
 # ---------- PIN ----------
 
 @router.get("/child-pin", response_model=None)
-async def child_pin_status(
+def child_pin_status(
     request: Request,
     child_id: Optional[int] = None,
     current_user: User = Depends(get_current_user),
@@ -155,7 +155,7 @@ async def child_pin_status(
 
 
 @router.post("/child-pin", status_code=status.HTTP_201_CREATED, response_model=None)
-async def set_child_pin(
+def set_child_pin(
     data: PinSet,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -179,7 +179,7 @@ async def set_child_pin(
 
 
 @router.post("/child-pin/verify", response_model=None)
-async def verify_child_pin(
+def verify_child_pin(
     data: PinVerify,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -196,7 +196,7 @@ async def verify_child_pin(
 
 
 @router.post("/child-pin/change", response_model=None)
-async def change_child_pin(
+def change_child_pin(
     data: PinChange,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -252,7 +252,7 @@ def _check_code(db: Session, email: str, code: str) -> Union[Any, JSONResponse]:
 
 
 @router.post("/child-pin/forgot/start", status_code=status.HTTP_202_ACCEPTED, response_model=None)
-async def forgot_pin_start(
+def forgot_pin_start(
     data: PinForgotStart,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -307,7 +307,7 @@ async def forgot_pin_start(
 
 
 @router.post("/child-pin/forgot/verify", response_model=None)
-async def forgot_pin_verify(
+def forgot_pin_verify(
     data: PinForgotVerify,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -321,7 +321,7 @@ async def forgot_pin_verify(
 
 
 @router.post("/child-pin/forgot/reset", response_model=None)
-async def forgot_pin_reset(
+def forgot_pin_reset(
     data: PinForgotReset,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -349,7 +349,7 @@ async def forgot_pin_reset(
 # ---------- child mode ----------
 
 @router.post("/child-mode", response_model=None)
-async def enter_child_mode(
+def enter_child_mode(
     data: ChildModeStart,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -370,7 +370,7 @@ async def enter_child_mode(
 
 
 @router.get("/child-mode", response_model=None)
-async def child_mode_status(
+def child_mode_status(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -388,7 +388,7 @@ async def child_mode_status(
 
 
 @router.post("/child-mode/exit", response_model=None)
-async def exit_child_mode(
+def exit_child_mode(
     data: ChildModeExit,
     request: Request,
     current_user: User = Depends(get_current_user),

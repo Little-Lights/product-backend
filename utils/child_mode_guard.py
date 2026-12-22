@@ -56,6 +56,8 @@ FOR_CHILD: List[Tuple[str, str]] = [
     ("PATCH", r"/api/coins/children/{child}/prefs"),
     ("GET", r"/api/cheers/children/{child}"),
     ("GET", r"/api/game/children/{child}/results"),
+    # Pip calm cards (read only).
+    ("GET", r"/api/care/children/{child}/calm-plan/pip"),
 ]
 # Allowed when every child_id in the query string is the active child (or there is none).
 FOR_CHILD_QUERY: List[Tuple[str, str]] = [

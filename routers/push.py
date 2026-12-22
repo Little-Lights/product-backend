@@ -39,7 +39,7 @@ def token_dict(token: Any) -> dict:
 
 
 @router.post("/tokens", response_model=None)
-async def register_token(
+def register_token(
     data: PushTokenIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -69,7 +69,7 @@ async def register_token(
 
 
 @router.delete("/tokens", response_model=None)
-async def unregister_token(
+def unregister_token(
     data: PushTokenOut,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -84,7 +84,7 @@ async def unregister_token(
 
 
 @router.post("/reminders/run", response_model=None)
-async def run_reminder_job(
+def run_reminder_job(
     x_job_token: Optional[str] = Header(None),
     db: Session = Depends(get_db),
 ):

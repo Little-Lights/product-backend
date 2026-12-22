@@ -58,7 +58,7 @@ def deletion_status(db: Session, user: Any) -> Dict[str, Any]:
 
 
 @router.get("/export", response_model=None)
-async def export_data(
+def export_data(
     request: Request,
     profile_id: Optional[int] = None,
     current_user: User = Depends(get_current_user),
@@ -87,7 +87,7 @@ async def export_data(
 
 
 @router.get("/deletion", response_model=None)
-async def get_deletion(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_deletion(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     if child_mode_of(request) is not None:
         return _child_mode()
@@ -95,7 +95,7 @@ async def get_deletion(request: Request, current_user: User = Depends(get_curren
 
 
 @router.post("/deletion", response_model=None)
-async def request_deletion(
+def request_deletion(
     data: DeletionRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -134,7 +134,7 @@ async def request_deletion(
 
 
 @router.delete("/deletion", response_model=None)
-async def cancel_deletion(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def cancel_deletion(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Keep the account. Works until the 30 days are over."""
     require_verified(current_user)
     if child_mode_of(request) is not None:
@@ -152,7 +152,7 @@ async def cancel_deletion(request: Request, current_user: User = Depends(get_cur
 
 
 @router.post("/deletion/run", response_model=None)
-async def run_deletion_job(x_job_token: Optional[str] = Header(None), db: Session = Depends(get_db)):
+def run_deletion_job(x_job_token: Optional[str] = Header(None), db: Session = Depends(get_db)):
     """For a scheduler only. Needs header X-Job-Token equal to ACCOUNT_JOB_TOKEN from .env (32+ characters)."""
     expected = os.getenv("ACCOUNT_JOB_TOKEN") or ""
     if len(expected) < 32:

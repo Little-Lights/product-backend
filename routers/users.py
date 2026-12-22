@@ -210,7 +210,7 @@ async def delete_user(current_user: User = Depends(get_current_user), db: Sessio
 
 
 @router.post("/login")
-async def login(request: Request, data: LoginModel, db: Session = Depends(get_db)):
+def login(request: Request, data: LoginModel, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
 
     if not user or not user.verify_password(data.password):
@@ -237,7 +237,7 @@ async def login(request: Request, data: LoginModel, db: Session = Depends(get_db
 
 
 @router.post("/logout")
-async def logout(request: Request, current_user: User = Depends(get_current_user)):
+def logout(request: Request, current_user: User = Depends(get_current_user)):
     end_session(request)
     return {"message": "Logged out successfully"}
 
@@ -353,7 +353,7 @@ async def change_password(
 
 
 @router.get("/user/me")
-async def get_profile(
+def get_profile(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -398,7 +398,7 @@ def user_card(user: User, include_email: bool = False):
 
 
 @router.get("/users")
-async def get_users(
+def get_users(
     skip: int = 0,
     limit: int = 20,
     current_user: User = Depends(get_current_user),
@@ -418,7 +418,7 @@ async def get_users(
 
 
 @router.get("/user/{user_id}")
-async def get_user(
+def get_user(
     user_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -499,7 +499,7 @@ async def reset_password(data: PasswordResetVerification, db: Session = Depends(
 
 
 @router.get("/verification-status")
-async def check_verification_status(current_user: User = Depends(get_current_user)):
+def check_verification_status(current_user: User = Depends(get_current_user)):
     """Check if the current user's email is verified"""
     return {
         "is_verified": current_user.is_verified,

@@ -61,7 +61,7 @@ def _not_found(what: str) -> JSONResponse:
 
 
 @router.put("/skills/{skill_id}/categories", response_model=None)
-async def set_skill_categories(
+def set_skill_categories(
     skill_id: int,
     data: SkillCategoriesSet,
     current_user: User = Depends(get_admin_user),
@@ -93,7 +93,7 @@ async def set_skill_categories(
 
 
 @router.get("/categories/summary", response_model=None)
-async def category_summary(
+def category_summary(
     child_id: Optional[int] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -132,7 +132,7 @@ async def category_summary(
 
 
 @router.get("/library", response_model=None)
-async def lesson_library(
+def lesson_library(
     q: Optional[str] = None,
     category_id: Optional[int] = None,
     child_id: Optional[int] = None,
@@ -168,7 +168,7 @@ async def lesson_library(
 
 
 @router.post("/schedule/bulk", status_code=status.HTTP_201_CREATED, response_model=None)
-async def bulk_add_schedule(
+def bulk_add_schedule(
     data: ScheduleBulkCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -221,7 +221,7 @@ async def bulk_add_schedule(
 
 
 @router.get("/children/{child_id}/progress", response_model=None)
-async def child_progress(
+def child_progress(
     child_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

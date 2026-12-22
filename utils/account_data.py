@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from db.models import (
     Base,
+    CareDocument,
+    CareJourneyMoment,
     Cheer,
     Child,
     ChildModePin,
@@ -101,6 +103,8 @@ def media_for_user(db: Session, user: Any) -> List[str]:
     if ids:
         paths += _paths(db.query(Note.photo_url).filter(Note.child_id.in_(ids)).all())
         paths += _paths(db.query(Cheer.media_url).filter(Cheer.child_id.in_(ids)).all())
+        paths += _paths(db.query(CareJourneyMoment.photo_key).filter(CareJourneyMoment.child_id.in_(ids)).all())
+        paths += _paths(db.query(CareDocument.file_key).filter(CareDocument.child_id.in_(ids)).all())
         step_rows = db.query(RoutineStep.photo_url).join(Routine, Routine.id == RoutineStep.routine_id)
         paths += _paths(step_rows.filter(Routine.child_id.in_(ids)).all())
     return list(dict.fromkeys(paths))
@@ -171,7 +175,7 @@ def family_impact(db: Session, user: Any) -> Dict[str, Any]:
 
 # ---------- export ----------
 
-SECRET_COLUMNS = {"password", "pin_hash", "code", "otp", "code_hash", "token"}
+SECRET_COLUMNS = {"password", "pin_hash", "code", "otp", "code_hash", "token", "token_hash"}
 FILE_COLUMNS = {"avatar_url", "photo_url", "media_url"}
 
 
@@ -197,6 +201,10 @@ def row_dict(row: Any, drop: Iterable[str] = ()) -> Dict[str, Any]:
 CHILD_TABLES = (
     "notes", "routines", "day_items", "occurrences", "coin_prefs", "coin_requests", "coin_ledger",
     "child_items", "rewards", "treat_requests", "cheers", "schedule_skill_children", "game_attempts",
+    "care_lighthouses", "care_allergies", "care_emergency_steps", "care_emergency_contacts",
+    "care_safe_foods", "care_mealtime_tips", "care_meal_check_ins", "care_medicines", "care_dose_logs",
+    "care_calm_plans", "care_journey_moments", "care_documents", "care_notes",
+    "care_share_links",
 )
 
 
@@ -218,7 +226,8 @@ def export_family(db: Session, user: Any, profile: Any) -> Dict[str, Any]:
         for name in CHILD_TABLES:
             model = models[name]
             rows: Any = db.query(model).filter(model.child_id == child.id).order_by(*list(model.__table__.primary_key.columns)).all()
-            items = [row_dict(row) for row in rows]
+            drop = ("token_hash",) if name == "care_share_links" else ()
+            items = [row_dict(row, drop=drop) for row in rows]
             if name == "routines":
                 for item, row in zip(items, rows, strict=True):
                     item["steps"] = [row_dict(step) for step in row.steps]

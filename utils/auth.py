@@ -6,7 +6,7 @@ from utils.settings import session_secret_key
 
 SECRET_KEY = session_secret_key()
 
-async def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
     user_id = request.session.get("user_id")
     
     if not user_id:

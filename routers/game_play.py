@@ -50,7 +50,7 @@ def _pending_hints(db: Session, child_id: int, question_ids: list) -> list:
 
 
 @router.get("/skill/{skill_id}/play", response_model=None)
-async def play_game(
+def play_game(
     skill_id: int,
     child_id: int,
     current_user: User = Depends(get_current_user),
@@ -78,7 +78,7 @@ async def play_game(
 
 
 @router.post("/questions/{question_id}/hint/use", response_model=None)
-async def use_hint(
+def use_hint(
     question_id: int,
     data: HintUse,
     current_user: User = Depends(get_current_user),
@@ -111,7 +111,7 @@ async def use_hint(
 
 
 @router.post("/questions/{question_id}/check", response_model=None)
-async def check_answer(
+def check_answer(
     question_id: int,
     data: AnswerCheck,
     current_user: User = Depends(get_current_user),
@@ -169,7 +169,7 @@ def _won(correct: Any, total: Any) -> bool:
 
 
 @router.post("/play/submit", response_model=None)
-async def submit_play(
+def submit_play(
     data: PlaySubmit,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -265,7 +265,7 @@ async def submit_play(
 
 
 @router.post("/mini/submit", response_model=None)
-async def submit_mini(
+def submit_mini(
     data: MiniSubmit,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -296,7 +296,7 @@ async def submit_mini(
 
 
 @router.post("/mini/hint", response_model=None)
-async def spend_hint(
+def spend_hint(
     data: MiniHint,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -329,7 +329,7 @@ async def spend_hint(
 
 
 @router.post("/mini/point", response_model=None)
-async def grant_point(
+def grant_point(
     data: MiniHint,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -356,7 +356,7 @@ async def grant_point(
 
 
 @router.get("/children/{child_id}/results", response_model=None)
-async def play_results(
+def play_results(
     child_id: int,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

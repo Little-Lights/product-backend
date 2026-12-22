@@ -102,7 +102,7 @@ def _found(result: Any) -> Optional[JSONResponse]:
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=None)
-async def create_note(
+def create_note(
     data: NoteCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -125,7 +125,7 @@ async def create_note(
 
 
 @router.get("/children/{child_id}", response_model=None)
-async def list_notes(
+def list_notes(
     child_id: int,
     kind: Optional[str] = None,
     skill_id: Optional[int] = None,
@@ -150,7 +150,7 @@ async def list_notes(
 
 
 @router.get("/{note_id}", response_model=None)
-async def get_note(note_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_note(note_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     note = _load(db, current_user, note_id)
     problem = _found(note)
@@ -158,7 +158,7 @@ async def get_note(note_id: int, current_user: User = Depends(get_current_user),
 
 
 @router.patch("/{note_id}", response_model=None)
-async def update_note(
+def update_note(
     note_id: int,
     data: NoteUpdate,
     current_user: User = Depends(get_current_user),
@@ -185,7 +185,7 @@ async def update_note(
 
 
 @router.delete("/{note_id}", response_model=None)
-async def delete_note(note_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_note(note_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     note = _load(db, current_user, note_id, change=True)
     problem = _found(note)
@@ -226,7 +226,7 @@ async def upload_note_photo(
 
 
 @router.delete("/{note_id}/photo", response_model=None)
-async def remove_note_photo(note_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def remove_note_photo(note_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     note = _load(db, current_user, note_id, change=True)
     problem = _found(note)

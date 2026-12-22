@@ -144,7 +144,7 @@ def _check_item(db: Session, child: Any, values: Dict[str, Any]) -> Optional[JSO
 
 
 @router.post("/day-items", status_code=status.HTTP_201_CREATED, response_model=None)
-async def create_day_item(
+def create_day_item(
     data: DayItemCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -171,7 +171,7 @@ async def create_day_item(
 
 
 @router.get("/day-items/children/{child_id}", response_model=None)
-async def list_day_items(
+def list_day_items(
     child_id: int,
     kind: Optional[str] = None,
     current_user: User = Depends(get_current_user),
@@ -206,14 +206,14 @@ def _load_item(db: Session, user: Any, item_id: int, edit: bool) -> Any:
 
 
 @router.get("/day-items/{item_id}", response_model=None)
-async def get_day_item(item_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_day_item(item_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     item = _load_item(db, current_user, item_id, edit=False)
     return day_item_dict(item) if item else _not_found("Day item", "day_item_not_found")
 
 
 @router.patch("/day-items/{item_id}", response_model=None)
-async def update_day_item(
+def update_day_item(
     item_id: int,
     data: DayItemUpdate,
     current_user: User = Depends(get_current_user),
@@ -246,7 +246,7 @@ async def update_day_item(
 
 
 @router.delete("/day-items/{item_id}", response_model=None)
-async def delete_day_item(item_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_day_item(item_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     item = _load_item(db, current_user, item_id, edit=True)
     if item is None:
@@ -294,7 +294,7 @@ async def upload_step_photo(
 
 
 @router.delete("/steps/{step_id}/photo", response_model=None)
-async def remove_step_photo(step_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def remove_step_photo(step_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     step = _load_step(db, current_user, step_id)
     if step is None:
@@ -312,7 +312,7 @@ async def remove_step_photo(step_id: int, current_user: User = Depends(get_curre
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=None)
-async def create_routine(
+def create_routine(
     data: RoutineCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -343,7 +343,7 @@ async def create_routine(
 
 
 @router.get("/children/{child_id}", response_model=None)
-async def list_routines(child_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_routines(child_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """A child's routines with their steps. Child mode may read this for the active child."""
     require_verified(current_user)
     child = _child(db, child_id)
@@ -367,14 +367,14 @@ def _load_routine(db: Session, user: Any, routine_id: int, edit: bool) -> Any:
 
 
 @router.get("/{routine_id}", response_model=None)
-async def get_routine(routine_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_routine(routine_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     routine = _load_routine(db, current_user, routine_id, edit=False)
     return routine_dict(routine) if routine else _not_found("Routine", "routine_not_found")
 
 
 @router.patch("/{routine_id}", response_model=None)
-async def update_routine(
+def update_routine(
     routine_id: int,
     data: RoutineUpdate,
     current_user: User = Depends(get_current_user),
@@ -398,7 +398,7 @@ async def update_routine(
 
 
 @router.put("/{routine_id}/steps", response_model=None)
-async def replace_steps(
+def replace_steps(
     routine_id: int,
     data: StepsReplace,
     current_user: User = Depends(get_current_user),
@@ -420,7 +420,7 @@ async def replace_steps(
 
 
 @router.delete("/{routine_id}", response_model=None)
-async def delete_routine(routine_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_routine(routine_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Deletes the routine, its steps (and step photos) and the day items that use it."""
     require_verified(current_user)
     routine = _load_routine(db, current_user, routine_id, edit=True)

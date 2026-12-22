@@ -104,7 +104,7 @@ def _not_configured() -> JSONResponse:
         503: {"model": EmailAuthError, "description": "email_failed or not_configured"},
     },
 )
-async def email_start(
+def email_start(
     request: Request, data: EmailStartRequest, db: Session = Depends(get_db)
 ) -> Union[dict, JSONResponse]:
     """Email a 6-digit sign-in code. Same answer whether or not the email has an account."""
@@ -181,7 +181,7 @@ async def email_start(
         429: {"model": EmailAuthError, "description": "too_many_attempts or rate_limited"},
     },
 )
-async def email_verify(
+def email_verify(
     request: Request, data: EmailVerifyRequest, db: Session = Depends(get_db)
 ) -> Union[dict, JSONResponse]:
     """Check the code, then sign in, or create the account if the email is new."""

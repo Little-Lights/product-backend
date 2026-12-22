@@ -35,8 +35,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-#
-app.add_middleware(HTTPSRedirectMiddleware)
+# Render terminates TLS in front of the app. Local uvicorn is HTTP only, and a
+# redirect to https://localhost:8000 breaks the emulator and Expo Go.
+if os.getenv("RENDER"):
+    app.add_middleware(HTTPSRedirectMiddleware)
 
 static_path = Path("static")
 static_path.mkdir(exist_ok=True)
@@ -66,6 +68,14 @@ Base.metadata.create_all(bind=engine)
 ##### ROUTERS #####
 from routers import (
     account,
+    care_calm_plan,
+    care_documents,
+    care_food,
+    care_journey,
+    care_lighthouse,
+    care_medicines,
+    care_notes,
+    care_share,
     cheers,
     child,
     child_mode,
@@ -92,6 +102,16 @@ app.include_router(profile_photo.router)
 app.include_router(child_mode.router)
 app.include_router(child_profile.router)
 app.include_router(notes.router)
+app.include_router(care_lighthouse.router)
+app.include_router(care_food.router)
+app.include_router(care_medicines.router)
+app.include_router(care_calm_plan.router)
+app.include_router(care_journey.router)
+app.include_router(care_documents.router)
+app.include_router(care_notes.router)
+app.include_router(care_share.router)
+app.include_router(care_share.search_router)
+app.include_router(care_share.public_router)
 app.include_router(today.router)
 app.include_router(routine.router)
 app.include_router(coins.router)

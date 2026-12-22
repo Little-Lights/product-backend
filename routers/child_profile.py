@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/child")
 
 
 @router.patch("/{child_id}/details", response_model=None)
-async def update_child_details(
+def update_child_details(
     child_id: int,
     data: ChildDetailsUpdate,
     current_user: User = Depends(get_current_user),

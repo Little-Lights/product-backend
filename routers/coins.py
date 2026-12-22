@@ -104,7 +104,7 @@ def _same_request(row: Any, data: CoinRequestCreate, routine: Any) -> bool:
 
 
 @router.post("/requests", response_model=None)
-async def create_request(
+def create_request(
     data: CoinRequestCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -129,7 +129,9 @@ async def create_request(
     if existing is not None:
         if not _same_request(existing, data, routine):
             return _reused()
-        return {"request": request_dict(existing), "jar": jar_dict(prefs_for(db, child.id))}
+        prefs = prefs_for(db, child.id)
+        db.commit()
+        return {"request": request_dict(existing), "jar": jar_dict(prefs)}
     if int(routine.coins or 0) < 1:
         return error_response(status.HTTP_409_CONFLICT, "This routine has no coins.", "no_coins")
     limited = _limited(db, f"coin-request:user:{current_user.id}", 120)
@@ -150,14 +152,16 @@ async def create_request(
         saved: Any = db.query(CoinRequest).filter(CoinRequest.id == data.id).first()
         if saved is None or not _same_request(saved, data, routine):
             return _reused()
-        return {"request": request_dict(saved), "jar": jar_dict(prefs_for(db, child.id))}
+        prefs = prefs_for(db, child.id)
+        db.commit()
+        return {"request": request_dict(saved), "jar": jar_dict(prefs)}
     db.refresh(row)
     db.refresh(prefs)
     return JSONResponse({"request": request_dict(row), "jar": jar_dict(prefs)}, status_code=status.HTTP_201_CREATED)
 
 
 @router.get("/children/{child_id}/requests", response_model=None)
-async def list_requests(
+def list_requests(
     child_id: int,
     status_filter: Optional[str] = None,
     on_date: Optional[date] = None,
@@ -182,7 +186,7 @@ async def list_requests(
 
 
 @router.post("/requests/{request_id}/decide", response_model=None)
-async def decide_request(
+def decide_request(
     request_id: str,
     body: DecideBody,
     request: Request,
@@ -220,7 +224,7 @@ async def decide_request(
 
 
 @router.post("/requests/approve-all", response_model=None)
-async def approve_all(
+def approve_all(
     data: ApproveAllBody,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -249,7 +253,7 @@ async def approve_all(
 
 
 @router.get("/children/{child_id}/jar", response_model=None)
-async def read_jar(child_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def read_jar(child_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Coins in the jar, the goal being saved for, and whether coins are given without asking."""
     require_verified(current_user)
     child, access = _access(db, current_user, child_id)
@@ -265,7 +269,7 @@ async def read_jar(child_id: int, current_user: User = Depends(get_current_user)
 
 
 @router.get("/children/{child_id}/ledger", response_model=None)
-async def read_ledger(
+def read_ledger(
     child_id: int, limit: int = 50, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     """Every coin in and out, newest first (grown-ups only)."""
@@ -283,7 +287,7 @@ async def read_ledger(
 
 
 @router.patch("/children/{child_id}/prefs", response_model=None)
-async def update_prefs(
+def update_prefs(
     child_id: int,
     data: PrefsUpdate,
     request: Request,
@@ -325,12 +329,12 @@ async def update_prefs(
 
 
 @router.get("/shop", response_model=None)
-async def shop_catalogue(current_user: User = Depends(get_current_user)):
+def shop_catalogue(current_user: User = Depends(get_current_user)):
     return {"items": [dict(item) for item in SHOP]}
 
 
 @router.get("/children/{child_id}/items", response_model=None)
-async def owned_items(child_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def owned_items(child_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """What is in Pip's room and what Pip wears."""
     require_verified(current_user)
     child, access = _access(db, current_user, child_id)
@@ -342,7 +346,7 @@ async def owned_items(child_id: int, current_user: User = Depends(get_current_us
 
 
 @router.post("/shop/buy", response_model=None)
-async def buy_item(data: ShopBuy, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def buy_item(data: ShopBuy, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     child, access = _access(db, current_user, data.child_id)
     if child is None or access is None:
@@ -380,7 +384,7 @@ async def buy_item(data: ShopBuy, current_user: User = Depends(get_current_user)
 
 
 @router.get("/children/{child_id}/rewards", response_model=None)
-async def list_rewards(
+def list_rewards(
     child_id: int, request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     """Rewards and their cost. Child mode only sees the active ones."""
@@ -398,7 +402,7 @@ async def list_rewards(
 
 
 @router.post("/rewards", status_code=status.HTTP_201_CREATED, response_model=None)
-async def create_reward(data: RewardCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_reward(data: RewardCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     child, access = _access(db, current_user, data.child_id)
     if child is None or access is None:
@@ -428,7 +432,7 @@ def _editable_reward(db: Session, user: Any, reward_id: int) -> Any:
 
 
 @router.patch("/rewards/{reward_id}", response_model=None)
-async def update_reward(
+def update_reward(
     reward_id: int, data: RewardUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     require_verified(current_user)
@@ -448,7 +452,7 @@ async def update_reward(
 
 
 @router.delete("/rewards/{reward_id}", response_model=None)
-async def delete_reward(reward_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_reward(reward_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Deletes it. If a treat ticket already used it, it is switched off instead so the history stays."""
     require_verified(current_user)
     row = _editable_reward(db, current_user, reward_id)
@@ -473,7 +477,7 @@ async def delete_reward(reward_id: int, current_user: User = Depends(get_current
 
 
 @router.get("/children/{child_id}/treats", response_model=None)
-async def list_treats(
+def list_treats(
     child_id: int,
     status_filter: Optional[str] = None,
     current_user: User = Depends(get_current_user),
@@ -496,7 +500,7 @@ async def list_treats(
 
 
 @router.post("/treats", response_model=None)
-async def ask_treat(data: TreatCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def ask_treat(data: TreatCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Swap coins for a reward (a grown-up holds to say yes in the app). Coins go once per id."""
     require_verified(current_user)
     child, access = _access(db, current_user, data.child_id)
@@ -509,7 +513,9 @@ async def ask_treat(data: TreatCreate, current_user: User = Depends(get_current_
     if existing is not None:
         if existing.child_id != child.id or existing.reward_id != reward.id:
             return _reused()
-        return treat_dict(existing, prefs_for(db, child.id), reward)
+        prefs = prefs_for(db, child.id)
+        db.commit()
+        return treat_dict(existing, prefs, reward)
     if not reward.active:
         return error_response(status.HTTP_404_NOT_FOUND, "Reward not found", "reward_not_found")
     limited = _limited(db, f"treat:user:{current_user.id}", 30)
@@ -538,7 +544,7 @@ async def ask_treat(data: TreatCreate, current_user: User = Depends(get_current_
 
 
 @router.post("/treats/{treat_id}/done", response_model=None)
-async def finish_treat(treat_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def finish_treat(treat_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """A grown-up marks the treat as given. Safe to repeat."""
     require_verified(current_user)
     row: Any = db.query(TreatRequest).filter(TreatRequest.id == treat_id).first()
@@ -550,4 +556,6 @@ async def finish_treat(treat_id: str, current_user: User = Depends(get_current_u
         db.commit()
         db.refresh(row)
     reward: Any = db.query(Reward).filter(Reward.id == row.reward_id).first()
-    return treat_dict(row, prefs_for(db, row.child_id), reward)
+    prefs = prefs_for(db, row.child_id)
+    db.commit()
+    return treat_dict(row, prefs, reward)

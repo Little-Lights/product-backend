@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Enum, JSON, Date, Text, UniqueConstraint, create_engine
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Enum, JSON, Date, Text, UniqueConstraint, create_engine, true, false
 from sqlalchemy.orm import sessionmaker,relationship
 from sqlalchemy.ext.declarative import declarative_base
 from dotenv import load_dotenv
@@ -746,6 +746,212 @@ class MiniGamePlay(Base):
     child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
     game_key = Column(String(20), nullable=False)
     won = Column(Boolean, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=_now)
+
+
+class CareLighthouse(Base):
+    __tablename__ = "care_lighthouses"
+    __table_args__ = (UniqueConstraint("child_id", name="uq_care_lighthouses_child_id"),)
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    bio = Column(Text, nullable=False, default="", server_default="")
+    things_loved = Column(JSON, nullable=False, default=list)
+    sensory_and_comfort = Column(JSON, nullable=False, default=list)
+    daily_care_and_aids = Column(JSON, nullable=False, default=list)
+    communication = Column(JSON, nullable=False, default=list)
+    phrases = Column(JSON, nullable=False, default=list)
+    talk_guidance = Column(Text, nullable=False, default="", server_default="")
+    gp_name = Column(String(120), nullable=False, default="", server_default="")
+    gp_phone = Column(String(40), nullable=False, default="", server_default="")
+    updated_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareAllergy(Base):
+    __tablename__ = "care_allergies"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    severity = Column(String(20), nullable=False)
+    note = Column(Text, nullable=False, default="", server_default="")
+    is_food_allergy = Column(Boolean, nullable=False, default=True, server_default=true())
+    is_medicine_allergy = Column(Boolean, nullable=False, default=False, server_default=false())
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareEmergencyStep(Base):
+    __tablename__ = "care_emergency_steps"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    step_order = Column(Integer, nullable=False, default=0, server_default="0")
+    text = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareEmergencyContact(Base):
+    __tablename__ = "care_emergency_contacts"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    role = Column(String(40), nullable=False)
+    phone = Column(String(40), nullable=False)
+    sort_order = Column(Integer, nullable=False, default=0, server_default="0")
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareSafeFood(Base):
+    __tablename__ = "care_safe_foods"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareMealtimeTip(Base):
+    __tablename__ = "care_mealtime_tips"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareMealCheckIn(Base):
+    __tablename__ = "care_meal_check_ins"
+    __table_args__ = (UniqueConstraint("child_id", "date_iso", name="uq_care_meal_check_ins_child_date"),)
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    date_iso = Column(String(10), nullable=False)
+    feeling = Column(String(32), nullable=False)
+    logged_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    logged_by_name = Column(String(120), nullable=False, default="", server_default="")
+    saved_at = Column(DateTime, nullable=False, default=_now)
+
+
+class CareMedicine(Base):
+    __tablename__ = "care_medicines"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    dose = Column(String(120), nullable=False)
+    schedule_type = Column(String(20), nullable=False)
+    scheduled_time = Column(String(40), nullable=True)
+    max_in_24h = Column(Integer, nullable=False, default=1, server_default="1")
+    prescribed_by = Column(String(120), nullable=True)
+    notify_parents = Column(Boolean, nullable=False, default=True, server_default=true())
+    show_on_lighthouse = Column(Boolean, nullable=False, default=True, server_default=true())
+    archived = Column(Boolean, nullable=False, default=False, server_default=false())
+    icon_key = Column(String(40), nullable=False, default="medicine", server_default="medicine")
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareDoseLog(Base):
+    __tablename__ = "care_dose_logs"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    medicine_id = Column(Integer, ForeignKey("care_medicines.id", ondelete="CASCADE"), nullable=False, index=True)
+    dose = Column(String(120), nullable=False)
+    logged_at = Column(DateTime, nullable=False, default=_now, index=True)
+    logged_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    logged_by_name = Column(String(120), nullable=False, default="", server_default="")
+    created_at = Column(DateTime, nullable=False, default=_now)
+
+
+class CareCalmPlan(Base):
+    __tablename__ = "care_calm_plans"
+    __table_args__ = (UniqueConstraint("child_id", name="uq_care_calm_plans_child_id"),)
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    signs = Column(JSON, nullable=False, default=list)
+    what_helps = Column(JSON, nullable=False, default=list)
+    try_saying = Column(JSON, nullable=False, default=list)
+    please_dont = Column(Text, nullable=False, default="", server_default="")
+    updated_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareJourneyMoment(Base):
+    __tablename__ = "care_journey_moments"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(160), nullable=False)
+    body = Column(Text, nullable=False, default="", server_default="")
+    tag = Column(String(32), nullable=False)
+    date_iso = Column(String(10), nullable=False)
+    author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    author_name = Column(String(120), nullable=False, default="", server_default="")
+    photo_key = Column(String(500), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareDocument(Base):
+    __tablename__ = "care_documents"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    category = Column(String(32), nullable=False)
+    source = Column(String(120), nullable=False, default="", server_default="")
+    kind = Column(String(16), nullable=False)
+    file_key = Column(String(500), nullable=True)
+    size_bytes = Column(Integer, nullable=False, default=0, server_default="0")
+    page_count = Column(Integer, nullable=True)
+    added_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    added_by_name = Column(String(120), nullable=False, default="", server_default="")
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareNote(Base):
+    __tablename__ = "care_notes"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(160), nullable=False)
+    body = Column(Text, nullable=False, default="", server_default="")
+    tag = Column(String(32), nullable=False)
+    visibility = Column(String(32), nullable=False, default="parents", server_default="parents")
+    author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    author_name = Column(String(120), nullable=False, default="", server_default="")
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareShareLink(Base):
+    __tablename__ = "care_share_links"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    recipient = Column(String(120), nullable=False)
+    expiry = Column(String(20), nullable=False)
+    sections = Column(JSON, nullable=False, default=dict)
+    expires_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
+    view_count = Column(Integer, nullable=False, default=0, server_default="0")
+    last_opened_at = Column(DateTime, nullable=True)
+    created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by_name = Column(String(120), nullable=False, default="", server_default="")
     created_at = Column(DateTime, nullable=False, default=_now)
 
 
