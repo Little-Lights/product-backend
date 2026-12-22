@@ -16,6 +16,7 @@ from db.models import (
     CareEmergencyContact,
     CareEmergencyStep,
     CareLighthouse,
+    Child,
     User,
     get_db,
 )
@@ -47,6 +48,14 @@ LIGHTHOUSE_FIELDS = (
 )
 LIST_FIELDS = ("things_loved", "sensory_and_comfort", "daily_care_and_aids", "communication", "phrases")
 TEXT_FIELDS = ("bio", "talk_guidance", "gp_name", "gp_phone")
+TALK_FROM_PROFILE = {
+    "In sentences": ("Full sentences, most of the time", "sentences"),
+    "A few words": ("Single words or short phrases", "words"),
+    "Signs or gestures": ("Pointing, leading you, Makaton", "speech"),
+    "Pictures or symbols": ("Picture cards or a visual schedule", "pictures"),
+    "A talker or AAC app": ("Like Proloquo2Go or TD Snap", "speech"),
+    "Something else": ("", "speech"),
+}
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -65,6 +74,158 @@ def _with_ids(items: List[Dict[str, Any]], prefix: str) -> List[Dict[str, Any]]:
             row["id"] = _new_id(prefix)
         filled.append(row)
     return filled
+
+
+def _labels(value: Any) -> List[str]:
+    if not value:
+        return []
+    if isinstance(value, str):
+        text = value.strip()
+        return [text] if text else []
+    labels: List[str] = []
+    for item in value:
+        text = str(item).strip()
+        if text:
+            labels.append(text)
+    return labels
+
+
+def bio_from_child(child: Any) -> str:
+    parts = _labels(getattr(child, "story", None))
+    note = (getattr(child, "story_note", None) or "").strip()
+    if note:
+        parts.append(note)
+    return " · ".join(parts)
+
+
+def loves_from_child(child: Any) -> List[Dict[str, Any]]:
+    return [{"id": f"love-{index + 1}", "label": label} for index, label in enumerate(_labels(getattr(child, "loves", None)))]
+
+
+def communication_from_child(child: Any) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    note = (getattr(child, "communication_note", None) or "").strip()
+    for index, label in enumerate(_labels(getattr(child, "communication", None))):
+        detail, art = TALK_FROM_PROFILE.get(label, ("", "speech"))
+        if label == "Something else" and note:
+            detail = note
+        rows.append({"id": f"talk-{index + 1}", "title": label, "detail": detail, "art": art})
+    return rows
+
+
+def talk_guidance_from_child(child: Any) -> str:
+    return (getattr(child, "communication_note", None) or "").strip()
+
+
+def _child_row(db: Session, child_id: int) -> Any:
+    return db.query(Child).filter(Child.id == child_id).first()
+
+
+def _has_profile_seed(child: Any) -> bool:
+    return bool(
+        bio_from_child(child)
+        or loves_from_child(child)
+        or communication_from_child(child)
+        or talk_guidance_from_child(child)
+    )
+
+
+def ensure_lighthouse_from_profile(db: Session, child: Any, user_id: Optional[int] = None) -> Any:
+    """Create or fill an empty Lighthouse from the child profile. Existing Lighthouse edits stay."""
+    if child is None:
+        return None
+    row: Any = db.query(CareLighthouse).filter(CareLighthouse.child_id == child.id).first()
+    if row is None and not _has_profile_seed(child):
+        return None
+    created = row is None
+    if created:
+        row = CareLighthouse(
+            child_id=child.id,
+            bio="",
+            things_loved=[],
+            sensory_and_comfort=[],
+            daily_care_and_aids=[],
+            communication=[],
+            phrases=[],
+            talk_guidance="",
+            gp_name="",
+            gp_phone="",
+        )
+        db.add(row)
+    changed = created
+    if not (row.bio or "").strip():
+        bio = bio_from_child(child)
+        if bio:
+            row.bio = bio
+            changed = True
+    if not (row.things_loved or []):
+        loves = loves_from_child(child)
+        if loves:
+            row.things_loved = loves
+            changed = True
+    if not (row.communication or []):
+        talks = communication_from_child(child)
+        if talks:
+            row.communication = talks
+            changed = True
+    if not (row.talk_guidance or "").strip():
+        guidance = talk_guidance_from_child(child)
+        if guidance:
+            row.talk_guidance = guidance
+            changed = True
+    if not changed:
+        return row
+    row.updated_at = datetime.now()
+    if user_id:
+        row.updated_by_id = user_id
+    try:
+        db.commit()
+        db.refresh(row)
+    except Exception:
+        db.rollback()
+        return db.query(CareLighthouse).filter(CareLighthouse.child_id == child.id).first()
+    return row
+
+
+def sync_lighthouse_from_profile(
+    db: Session,
+    child: Any,
+    changes: Dict[str, Any],
+    previous: Dict[str, Any],
+    user_id: Optional[int] = None,
+) -> None:
+    """Keep Lighthouse loves, talk and about in step when the child profile is saved."""
+    row = ensure_lighthouse_from_profile(db, child, user_id)
+    if row is None:
+        return
+    changed = False
+    if "loves" in changes:
+        row.things_loved = loves_from_child(child)
+        changed = True
+    if "communication" in changes or "communication_note" in changes:
+        row.communication = communication_from_child(child)
+        changed = True
+        previous_note = (previous.get("communication_note") or "").strip()
+        if not (row.talk_guidance or "").strip() or (row.talk_guidance or "").strip() == previous_note:
+            row.talk_guidance = talk_guidance_from_child(child)
+    if "story" in changes or "story_note" in changes:
+        previous_parts = _labels(previous.get("story"))
+        previous_note = (previous.get("story_note") or "").strip()
+        if previous_note:
+            previous_parts.append(previous_note)
+        previous_bio = " · ".join(previous_parts)
+        if not (row.bio or "").strip() or (row.bio or "").strip() == previous_bio:
+            row.bio = bio_from_child(child)
+            changed = True
+    if not changed:
+        return
+    row.updated_at = datetime.now()
+    if user_id:
+        row.updated_by_id = user_id
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 def _updated_by_name(db: Session, user_id: Optional[int]) -> str:
@@ -115,6 +276,7 @@ def contact_dict(row: Any) -> Dict[str, Any]:
 
 def lighthouse_payload(db: Session, child_id: int, role: str) -> Dict[str, Any]:
     row: Any = db.query(CareLighthouse).filter(CareLighthouse.child_id == child_id).first()
+    child = _child_row(db, child_id)
     allergies: Any = (
         db.query(CareAllergy).filter(CareAllergy.child_id == child_id).order_by(CareAllergy.id).all()
     )
@@ -130,15 +292,28 @@ def lighthouse_payload(db: Session, child_id: int, role: str) -> Dict[str, Any]:
         .order_by(CareEmergencyContact.sort_order, CareEmergencyContact.id)
         .all()
     )
+    bio = row.bio if row else ""
+    things_loved = (row.things_loved or []) if row else []
+    communication = (row.communication or []) if row else []
+    talk_guidance = row.talk_guidance if row else ""
+    if child is not None:
+        if not (bio or "").strip():
+            bio = bio_from_child(child)
+        if not things_loved:
+            things_loved = loves_from_child(child)
+        if not communication:
+            communication = communication_from_child(child)
+        if not (talk_guidance or "").strip():
+            talk_guidance = talk_guidance_from_child(child)
     return {
         "child_id": child_id,
-        "bio": row.bio if row else "",
-        "things_loved": (row.things_loved or []) if row else [],
+        "bio": bio or "",
+        "things_loved": things_loved,
         "sensory_and_comfort": (row.sensory_and_comfort or []) if row else [],
         "daily_care_and_aids": (row.daily_care_and_aids or []) if row else [],
-        "communication": (row.communication or []) if row else [],
+        "communication": communication,
         "phrases": (row.phrases or []) if row else [],
-        "talk_guidance": row.talk_guidance if row else "",
+        "talk_guidance": talk_guidance or "",
         "allergies": [allergy_dict(item) for item in allergies],
         "emergency_steps": [step_dict(item) for item in steps],
         "gp": {
@@ -197,12 +372,13 @@ def get_lighthouse(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Full Lighthouse record. Empty lists and strings when nothing has been saved yet."""
+    """Full Lighthouse record. Empty Lighthouse fields start from the child profile."""
     require_verified(current_user)
     loaded = _load_care(db, current_user, child_id)
     if not isinstance(loaded, tuple):
         return loaded
     child, role = loaded
+    ensure_lighthouse_from_profile(db, child, current_user.id)
     return lighthouse_payload(db, child.id, role)
 
 

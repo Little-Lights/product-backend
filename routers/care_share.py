@@ -33,7 +33,7 @@ from db.models import (
 )
 from routers.care_calm_plan import calm_plan_payload
 from routers.care_food import food_payload
-from routers.care_lighthouse import allergy_dict, lighthouse_payload
+from routers.care_lighthouse import allergy_dict, ensure_lighthouse_from_profile, lighthouse_payload
 from routers.care_medicines import medicine_dict
 from routers.child import require_verified
 from schemas.care_share import SECTION_KEYS, ShareCreate
@@ -120,6 +120,9 @@ def _expires_at(expiry: str) -> Any:
 
 
 def _section_payload(db: Session, child_id: int, enabled: Dict[str, bool]) -> Dict[str, Any]:
+    child: Any = db.query(Child).filter(Child.id == child_id).first()
+    if child is not None:
+        ensure_lighthouse_from_profile(db, child)
     light = lighthouse_payload(db, child_id, "parent")
     food = food_payload(db, child_id, "parent")
     calm = calm_plan_payload(db, child_id, "parent")
@@ -351,6 +354,7 @@ def search_care(
     if not needle:
         return {"child_id": child.id, "q": q or "", "results": results}
 
+    ensure_lighthouse_from_profile(db, child)
     light: Any = db.query(CareLighthouse).filter(CareLighthouse.child_id == child.id).first()
     if light is not None:
         if _match(needle, light.bio, light.things_loved, light.sensory_and_comfort, light.talk_guidance, light.gp_name):

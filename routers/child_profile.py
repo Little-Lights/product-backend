@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from db.models import Child, User, get_db
+from routers.care_lighthouse import sync_lighthouse_from_profile
 from routers.child import child_dict, require_editor, require_verified
 from schemas.child_profile import ChildDetailsUpdate
 from utils.auth import get_current_user
@@ -31,6 +32,13 @@ def update_child_details(
         return error_response(status.HTTP_400_BAD_REQUEST, "A child needs a name.", "name_required")
     if not changes:
         return error_response(status.HTTP_400_BAD_REQUEST, "Nothing to change", "nothing_to_change")
+    previous = {
+        "story": child.story,
+        "story_note": child.story_note,
+        "loves": child.loves,
+        "communication": child.communication,
+        "communication_note": child.communication_note,
+    }
     for field, value in changes.items():
         if isinstance(value, str):
             value = value.strip() or None
@@ -41,4 +49,5 @@ def update_child_details(
         db.rollback()
         return error_response(status.HTTP_400_BAD_REQUEST, "Could not save that. Please try again.", "save_failed")
     db.refresh(child)
+    sync_lighthouse_from_profile(db, child, changes, previous, current_user.id)
     return child_dict(child, access)
