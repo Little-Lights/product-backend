@@ -10,7 +10,7 @@ from datetime import timedelta
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from fastapi import APIRouter, Depends, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
 from db.models import (
@@ -41,9 +41,11 @@ from utils import rate_limit
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, require_care_child, require_care_editor
 from utils.errors import error_response, rate_limited_response
+from utils.share_page import share_ended_html, share_limited_html, share_page_html, wants_html
 
 router = APIRouter(prefix="/api/care/children/{child_id}/shares")
 public_router = APIRouter(prefix="/api/share")
+page_router = APIRouter()
 search_router = APIRouter(prefix="/api/care/children/{child_id}")
 
 SHARE_LIMIT = (60, 300)
@@ -106,7 +108,9 @@ def _save_failed(db: Session) -> JSONResponse:
     return error_response(status.HTTP_400_BAD_REQUEST, "Could not save that. Please try again.", "save_failed")
 
 
-def _ended() -> JSONResponse:
+def _ended(html: bool = False):
+    if html:
+        return HTMLResponse(share_ended_html(), status_code=410, headers={"Cache-Control": "no-store"})
     return error_response(410, "This share link has ended", "share_link_ended")
 
 
@@ -276,30 +280,35 @@ def revoke_share(
     return share_dict(row)
 
 
-@public_router.get("/{token}", response_model=None)
-def read_share(token: str, request: Request, db: Session = Depends(get_db)):
+def _read_share(token: str, request: Request, db: Session, html: bool):
     """Public. Rate limited. Ended links return 410 with no child or family data."""
     result = rate_limit.hit(
         db, rate_limit.ip_key("care_share", rate_limit.client_ip(request)), *SHARE_LIMIT
     )
     if not result.allowed:
+        if html:
+            return HTMLResponse(
+                share_limited_html(),
+                status_code=429,
+                headers={"Cache-Control": "no-store", "Retry-After": str(result.retry_after)},
+            )
         return rate_limited_response(result.retry_after)
     raw = (token or "").strip()
     row: Any = None
     if raw:
         row = db.query(CareShareLink).filter(CareShareLink.token_hash == _token_hash(raw)).first()
     if row is None or not _is_active(row):
-        return _ended()
+        return _ended(html)
     child: Any = db.query(Child).filter(Child.id == row.child_id).first()
     if child is None:
-        return _ended()
+        return _ended(html)
     row.view_count = (row.view_count or 0) + 1
     row.last_opened_at = _now()
     try:
         db.commit()
     except Exception:
         db.rollback()
-        return _ended()
+        return _ended(html)
     enabled = {key: bool((row.sections or {}).get(key)) for key in SECTION_KEYS}
     first_name = (child.name or "").split()[0] if child.name else ""
     body = {
@@ -313,7 +322,21 @@ def read_share(token: str, request: Request, db: Session = Depends(get_db)):
         "updated_at": _public_updated_at(db, child.id),
         "sections": _section_payload(db, child.id, enabled),
     }
+    if html:
+        return HTMLResponse(share_page_html(body), headers={"Cache-Control": "no-store"})
     return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
+@public_router.get("/{token}", response_model=None)
+def read_share(token: str, request: Request, db: Session = Depends(get_db)):
+    """Public JSON for the app. Browsers asking for HTML get the read-only Lighthouse page."""
+    return _read_share(token, request, db, wants_html(request.headers.get("accept")))
+
+
+@page_router.get("/share/{token}", response_model=None)
+def read_share_page(token: str, request: Request, db: Session = Depends(get_db)):
+    """Public read-only Lighthouse page for a carer opening the link."""
+    return _read_share(token, request, db, True)
 
 
 def _haystack(*parts: Any) -> str:
