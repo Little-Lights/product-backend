@@ -18,6 +18,7 @@ from utils.auth import get_current_user
 from utils.care_access import require_care_child, require_care_editor
 from utils.errors import error_response
 from utils.file_handler import delete_file, get_file_url, save_attachment
+from utils.notify import notify_circle, safe_notify
 
 router = APIRouter(prefix="/api/care/children/{child_id}/documents")
 
@@ -168,6 +169,19 @@ async def create_document(
             delete_file(file_key)
         return _save_failed(db)
     db.refresh(row)
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=user.id,
+        category="care",
+        kind="document",
+        title="New document",
+        body=row.title,
+        href=f"/(tabs)/care/documents/{row.id}",
+        actor_id=user.id,
+        data={"document_id": row.id},
+    )
     return JSONResponse(document_dict(row), status_code=status.HTTP_201_CREATED)
 
 

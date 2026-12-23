@@ -32,6 +32,7 @@ from schemas.care_lighthouse import (
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, can_log_medicines, require_care_child, require_care_editor
 from utils.errors import error_response
+from utils.notify import notify_circle, safe_notify
 
 router = APIRouter(prefix="/api/care/children/{child_id}")
 
@@ -473,6 +474,19 @@ def create_allergy(
     except Exception:
         return _save_failed(db)
     db.refresh(allergy)
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=current_user.id,
+        category="safety",
+        kind="allergy_added",
+        title="Allergy added",
+        body=allergy.name,
+        href="/(tabs)/care/lighthouse",
+        actor_id=current_user.id,
+        data={"allergy_id": allergy.id},
+    )
     return JSONResponse(allergy_dict(allergy), status_code=status.HTTP_201_CREATED)
 
 
@@ -567,6 +581,18 @@ def replace_emergency_steps(
         return _save_failed(db)
     for row in saved:
         db.refresh(row)
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=current_user.id,
+        category="safety",
+        kind="emergency_updated",
+        title="Emergency steps updated",
+        body="The emergency plan was changed.",
+        href="/(tabs)/care/lighthouse",
+        actor_id=current_user.id,
+    )
     return {"child_id": child.id, "emergency_steps": [step_dict(row) for row in saved]}
 
 

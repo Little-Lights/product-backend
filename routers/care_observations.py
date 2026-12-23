@@ -18,6 +18,7 @@ from schemas.care_observations import ObservationCreate, ObservationUpdate
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, require_care_child, require_care_editor
 from utils.errors import error_response
+from utils.notify import notify_circle, safe_notify
 
 router = APIRouter(prefix="/api/care/children/{child_id}/observations")
 
@@ -213,6 +214,20 @@ def create_observation(
     except Exception:
         return _save_failed(db)
     db.refresh(row)
+    child_name = (child.name or "").split()[0] if child.name else "your child"
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=user.id,
+        category="care",
+        kind="observation",
+        title="New observation",
+        body=f"{row.author_name or 'Someone'} logged how {child_name} is doing.",
+        href=f"/(tabs)/care/observations/{row.id}",
+        actor_id=user.id,
+        data={"observation_id": row.id},
+    )
     return JSONResponse(observation_dict(row), status_code=status.HTTP_201_CREATED)
 
 

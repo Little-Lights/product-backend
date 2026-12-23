@@ -41,6 +41,7 @@ from utils import rate_limit
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, require_care_child, require_care_editor
 from utils.errors import error_response, rate_limited_response
+from utils.notify import notify_circle, safe_notify
 from utils.share_page import share_ended_html, share_limited_html, share_page_html, wants_html
 
 router = APIRouter(prefix="/api/care/children/{child_id}/shares")
@@ -248,6 +249,19 @@ def create_share(
     except Exception:
         return _save_failed(db)
     db.refresh(row)
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=user.id,
+        category="safety",
+        kind="share_created",
+        title="Care info shared",
+        body=f"A share link was made for {row.recipient}.",
+        href="/(tabs)/care/safety",
+        actor_id=user.id,
+        data={"share_id": row.id},
+    )
     body = share_dict(row)
     body["token"] = raw_token
     return JSONResponse(body, status_code=status.HTTP_201_CREATED)
@@ -315,6 +329,19 @@ def revoke_share(
         except Exception:
             return _save_failed(db)
         db.refresh(row)
+        safe_notify(
+            notify_circle,
+            db,
+            child,
+            skip_id=current_user.id,
+            category="safety",
+            kind="share_revoked",
+            title="Share link turned off",
+            body=f"The link for {row.recipient} no longer works.",
+            href="/(tabs)/care/safety",
+            actor_id=current_user.id,
+            data={"share_id": row.id},
+        )
     return share_dict(row)
 
 
@@ -347,6 +374,18 @@ def _read_share(token: str, request: Request, db: Session, html: bool):
     except Exception:
         db.rollback()
         return _ended(html)
+    if (row.view_count or 0) == 1:
+        safe_notify(
+            notify_circle,
+            db,
+            child,
+            category="safety",
+            kind="share_opened",
+            title="Share link opened",
+            body=f"{row.recipient} opened the care share link.",
+            href="/(tabs)/care/safety",
+            data={"share_id": row.id},
+        )
     enabled = {key: bool((row.sections or {}).get(key)) for key in SECTION_KEYS}
     first_name = (child.name or "").split()[0] if child.name else ""
     body = {

@@ -16,6 +16,7 @@ from schemas.care_notes import CareNoteCreate, CareNoteUpdate
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, require_care_child, require_care_editor
 from utils.errors import error_response
+from utils.notify import notify_circle, safe_notify
 
 router = APIRouter(prefix="/api/care/children/{child_id}/notes")
 
@@ -140,6 +141,19 @@ def create_care_note(
     except Exception:
         return _save_failed(db)
     db.refresh(row)
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=user.id,
+        category="care",
+        kind="care_note",
+        title="New care note",
+        body=row.title,
+        href="/(tabs)/care/notes",
+        actor_id=user.id,
+        data={"note_id": row.id},
+    )
     return JSONResponse(note_dict(row), status_code=status.HTTP_201_CREATED)
 
 

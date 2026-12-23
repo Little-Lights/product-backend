@@ -2,7 +2,9 @@
 
 is_expo_token checks the token shape the app registers.
 send_expo_push posts a batch to Expo and returns one ticket per message.
+If EXPO_ACCESS_TOKEN is set, it is sent as a Bearer token.
 """
+import os
 import re
 from typing import Any, Dict, List
 
@@ -19,10 +21,14 @@ def is_expo_token(token: Any) -> bool:
 def send_expo_push(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     if not messages:
         return []
+    headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    access = (os.getenv("EXPO_ACCESS_TOKEN") or "").strip()
+    if access:
+        headers["Authorization"] = f"Bearer {access}"
     response = requests.post(
         EXPO_PUSH_URL,
         json=messages,
-        headers={"Accept": "application/json", "Content-Type": "application/json"},
+        headers=headers,
         timeout=15,
     )
     response.raise_for_status()

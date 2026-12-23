@@ -9,6 +9,7 @@ from schemas.child import ChildCreate, InvitationCreate, InvitationAccept
 from utils.auth import get_current_user
 from utils.file_handler import save_image, delete_file, get_file_url
 from utils.email_sender import generate_otp, send_invitation_email
+from utils.notify import notify_user, owner_user, safe_notify, user_by_email
 from fastapi.responses import JSONResponse
 
 router = APIRouter(prefix="/api/child")
@@ -249,6 +250,22 @@ def create_invitation(
         current_user.profile.name or current_user.email,
         child.name if child else None,
     )
+    invitee = user_by_email(db, data.email)
+    if invitee is not None:
+        child_name = child.name.split()[0] if child and child.name else "a child"
+        safe_notify(
+            notify_user,
+            db,
+            invitee.id,
+            category="guardian",
+            kind="invite_received",
+            title="You're invited",
+            body=f"{current_user.profile.name or 'A parent'} invited you to help with {child_name}.",
+            href=f"/i/{invitation.code}",
+            child_id=child.id if child else None,
+            actor_id=current_user.id,
+            data={"invitation_id": invitation.id, "code": invitation.code},
+        )
     body = invitation_dict(invitation)
     body["detail"] = "Invitation sent" if sent else "Invitation created, but the email could not be sent"
     return JSONResponse(body, status_code=status.HTTP_201_CREATED)
@@ -274,6 +291,22 @@ def accept_invitation(
     try:
         db.commit()
         db.refresh(invitation)
+        owner = owner_user(db, invitation.profile_id)
+        if owner is not None:
+            who = current_user.profile.name or current_user.email
+            safe_notify(
+                notify_user,
+                db,
+                owner.id,
+                category="guardian",
+                kind="invite_accepted",
+                title="Invite accepted",
+                body=f"{who} joined your family.",
+                href="/(tabs)/family",
+                child_id=invitation.child_id,
+                actor_id=current_user.id,
+                data={"invitation_id": invitation.id},
+            )
         return invitation_dict(invitation)
     except Exception as e:
         db.rollback()

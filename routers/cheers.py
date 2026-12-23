@@ -21,6 +21,7 @@ from utils.auth import get_current_user
 from utils.coins import iso
 from utils.errors import error_response, rate_limited_response
 from utils.file_handler import delete_file, get_file_url, save_attachment
+from utils.notify import notify_circle, safe_notify
 from utils.rate_limit import hit
 
 router = APIRouter(prefix="/api/cheers")
@@ -127,6 +128,21 @@ async def send_cheer(
     db.add(row)
     db.commit()
     db.refresh(row)
+    who = current_user.profile.name if current_user.profile and current_user.profile.name else "Someone"
+    child_name = (child.name or "").split()[0] if child.name else "your child"
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=current_user.id,
+        category="activity",
+        kind="cheer",
+        title="A cheer arrived",
+        body=f"{who} sent a cheer for {child_name}.",
+        href="/(tabs)/today",
+        actor_id=current_user.id,
+        data={"cheer_id": row.id},
+    )
     return JSONResponse(cheer_dict(db, row), status_code=status.HTTP_201_CREATED)
 
 

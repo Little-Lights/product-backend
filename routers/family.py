@@ -35,6 +35,7 @@ from utils.invites import (
     mask_email,
     new_invite_code,
 )
+from utils.notify import notify_user, owner_user, safe_notify, user_by_email
 
 router = APIRouter(prefix="/api/child")
 
@@ -197,6 +198,21 @@ def update_member(
     if failed:
         return failed
     db.refresh(invite)
+    member = user_by_email(db, invite.email)
+    if member is not None and data.role is not None:
+        safe_notify(
+            notify_user,
+            db,
+            member.id,
+            category="guardian",
+            kind="access_changed",
+            title="Your access changed",
+            body="A parent updated what you can see in this family.",
+            href="/(tabs)/family",
+            child_id=invite.child_id,
+            actor_id=current_user.id,
+            data={"member_id": invite.id},
+        )
     return _member_dict(db, invite)
 
 
@@ -211,11 +227,26 @@ def remove_member(
     invite = _managed_member(db, current_user, member_id)
     if invite is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Member not found", "member_not_found")
+    member = user_by_email(db, invite.email)
+    child_id = invite.child_id
     for item in accepted_member_invites(db, invite.email or "", invite.profile_id):
         db.delete(item)
     failed = _commit(db)
     if failed:
         return failed
+    if member is not None:
+        safe_notify(
+            notify_user,
+            db,
+            member.id,
+            category="guardian",
+            kind="access_removed",
+            title="Access removed",
+            body="You no longer have access to this family.",
+            href="/(tabs)/family",
+            child_id=child_id,
+            actor_id=current_user.id,
+        )
     return {"detail": "Member removed", "member_id": member_id}
 
 
@@ -242,6 +273,20 @@ def leave_family(
     failed = _commit(db)
     if failed:
         return failed
+    owner = owner_user(db, data.profile_id)
+    if owner is not None:
+        who = user.profile.name if user.profile and user.profile.name else user.email
+        safe_notify(
+            notify_user,
+            db,
+            owner.id,
+            category="guardian",
+            kind="member_left",
+            title="Someone left",
+            body=f"{who} left your family.",
+            href="/(tabs)/family",
+            actor_id=user.id,
+        )
     return {"detail": "You left the family", "profile_id": data.profile_id}
 
 
@@ -322,6 +367,20 @@ def cancel_invitation(
         if failed:
             return failed
         db.refresh(invite)
+        invitee = user_by_email(db, invite.email)
+        if invitee is not None:
+            safe_notify(
+                notify_user,
+                db,
+                invitee.id,
+                category="guardian",
+                kind="invite_cancelled",
+                title="Invite cancelled",
+                body="A family invite is no longer open.",
+                href="/(tabs)/family",
+                child_id=invite.child_id,
+                actor_id=current_user.id,
+            )
     body = invitation_dict(invite)
     body["detail"] = "Invitation cancelled"
     return body
@@ -356,8 +415,21 @@ def request_invitation(data: InviteRequestCreate, request: Request, db: Session 
         failed = _commit(db)
         if failed:
             return failed
-        if db.query(User.id).filter(func.lower(User.email) == parent).first() is not None:
+        parent_user = user_by_email(db, parent)
+        if parent_user is not None:
             send_join_request_email(parent, data.requester_name, requester)
+            safe_notify(
+                notify_user,
+                db,
+                parent_user.id,
+                category="guardian",
+                kind="invite_request",
+                title="Someone asked to join",
+                body=f"{data.requester_name} asked to join your family.",
+                href="/(tabs)/family",
+                actor_id=None,
+                data={"requester_email": requester},
+            )
     return JSONResponse(
         {"detail": "If that parent uses Little Lights, we've sent them your request."},
         status_code=status.HTTP_202_ACCEPTED,
@@ -439,6 +511,21 @@ def approve_invite_request(
     sent = send_invitation_email(
         invite.email, invite.code, user.profile.name or user.email, child.name if child else None, invite.role
     )
+    invitee = user_by_email(db, invite.email)
+    if invitee is not None:
+        safe_notify(
+            notify_user,
+            db,
+            invitee.id,
+            category="guardian",
+            kind="invite_received",
+            title="You're invited",
+            body="A parent approved your request to join.",
+            href=f"/i/{invite.code}",
+            child_id=invite.child_id,
+            actor_id=user.id,
+            data={"invitation_id": invite.id, "code": invite.code},
+        )
     return JSONResponse(
         {
             "request": _request_dict(row),
@@ -469,6 +556,19 @@ def decline_invite_request(
     if failed:
         return failed
     db.refresh(row)
+    requester = user_by_email(db, row.requester_email)
+    if requester is not None:
+        safe_notify(
+            notify_user,
+            db,
+            requester.id,
+            category="guardian",
+            kind="invite_declined",
+            title="Join request declined",
+            body="A parent declined your request to join.",
+            href="/(tabs)/family",
+            actor_id=user.id,
+        )
     return _request_dict(row)
 
 

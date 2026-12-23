@@ -977,3 +977,49 @@ class CareShareLink(Base):
     created_at = Column(DateTime, nullable=False, default=_now)
 
 
+class NotificationPrefs(Base):
+    __tablename__ = "notification_prefs"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    push_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    in_app_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    guardian = Column(Boolean, nullable=False, default=True, server_default=true())
+    learning = Column(Boolean, nullable=False, default=True, server_default=true())
+    calendar = Column(Boolean, nullable=False, default=True, server_default=true())
+    care = Column(Boolean, nullable=False, default=True, server_default=true())
+    safety = Column(Boolean, nullable=False, default=True, server_default=true())
+    activity = Column(Boolean, nullable=False, default=True, server_default=true())
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="SET NULL"), nullable=True, index=True)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    category = Column(String(20), nullable=False, index=True)
+    kind = Column(String(40), nullable=False)
+    title = Column(String(120), nullable=False)
+    body = Column(String(300), nullable=False, default="", server_default="")
+    href = Column(String(200), nullable=True)
+    data = Column(JSON, nullable=True)
+    read_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now, index=True)
+
+
+class NotificationSend(Base):
+    __tablename__ = "notification_sends"
+    __table_args__ = (
+        UniqueConstraint("kind", "ref_id", "user_id", "due_at_utc", name="uq_notification_sends_kind_ref_user_due"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    kind = Column(String(40), nullable=False)
+    ref_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    due_at_utc = Column(DateTime, nullable=False)
+    sent_at = Column(DateTime, nullable=False, default=_now)
+
+

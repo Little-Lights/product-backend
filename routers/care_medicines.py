@@ -18,6 +18,7 @@ from schemas.care_medicines import DoseLogCreate, MedicineCreate, MedicineUpdate
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, can_log_medicines, require_care_child, require_care_editor
 from utils.errors import error_response
+from utils.notify import notify_circle, safe_notify
 
 router = APIRouter(prefix="/api/care/children/{child_id}/medicines")
 
@@ -217,6 +218,19 @@ def create_medicine(
     except Exception:
         return _save_failed(db)
     db.refresh(row)
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=current_user.id,
+        category="care",
+        kind="medicine_added",
+        title="Medicine added",
+        body=f"{row.name} {row.dose}",
+        href="/(tabs)/care/medicines",
+        actor_id=current_user.id,
+        data={"medicine_id": row.id},
+    )
     return JSONResponse(medicine_dict(row), status_code=status.HTTP_201_CREATED)
 
 
@@ -326,6 +340,20 @@ def log_dose(
     except Exception:
         return _save_failed(db)
     db.refresh(row)
+    if medicine.notify_parents:
+        safe_notify(
+            notify_circle,
+            db,
+            child,
+            skip_id=user.id,
+            category="care",
+            kind="dose_logged",
+            title="Dose logged",
+            body=f"{row.logged_by_name or 'Someone'} logged {medicine.name}.",
+            href="/(tabs)/care/medicines/history",
+            actor_id=user.id,
+            data={"medicine_id": medicine.id, "dose_id": row.id},
+        )
     return JSONResponse(dose_log_dict(row), status_code=status.HTTP_201_CREATED)
 
 

@@ -8,6 +8,7 @@ from schemas.learning import SkillCreate, StepCreate, ScheduleCreate, ScheduleUp
 from utils.auth import get_current_user, get_admin_user
 from utils.file_handler import get_file_url, save_image, save_video, save_attachment, delete_file
 from routers.child import require_verified, require_access, require_editor
+from utils.notify import notify_circle, safe_notify
 
 router = APIRouter(prefix="/api/learning")
 
@@ -432,6 +433,19 @@ async def create_schedule(
     try:
         db.commit()
         db.refresh(item)
+        safe_notify(
+            notify_circle,
+            db,
+            child,
+            skip_id=current_user.id,
+            category="learning",
+            kind="lesson_scheduled",
+            title="Lesson added",
+            body=skill.title,
+            href=f"/learn/lesson/{skill.id}",
+            actor_id=current_user.id,
+            data={"skill_id": skill.id, "schedule_id": item.id},
+        )
         return JSONResponse(schedule_dict(item), status_code=status.HTTP_201_CREATED)
     except Exception as e:
         db.rollback()

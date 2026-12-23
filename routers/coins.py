@@ -25,6 +25,7 @@ from utils.child_pin import SESSION_KEY
 from utils.coins import NotEnoughCoins, ReusedId, grant, iso, jar_dict, prefs_for, request_dict, spend
 from utils.errors import error_response, rate_limited_response
 from utils.rate_limit import hit
+from utils.notify import notify_circle, safe_notify
 from utils.shop import SHOP, find_item
 
 router = APIRouter(prefix="/api/coins")
@@ -157,6 +158,22 @@ def create_request(
         return {"request": request_dict(saved), "jar": jar_dict(prefs)}
     db.refresh(row)
     db.refresh(prefs)
+    if row.status == "PENDING":
+        child_row = child
+        name = (child_row.name or "").split()[0] if child_row.name else "Your child"
+        safe_notify(
+            notify_circle,
+            db,
+            child_row,
+            skip_id=current_user.id,
+            category="activity",
+            kind="coins_waiting",
+            title="Waiting for you",
+            body=f"{name} finished {routine.name} and is waiting for coins.",
+            href="/(tabs)/today/waiting",
+            actor_id=current_user.id,
+            data={"request_id": row.id, "routine_id": routine.id},
+        )
     return JSONResponse({"request": request_dict(row), "jar": jar_dict(prefs)}, status_code=status.HTTP_201_CREATED)
 
 

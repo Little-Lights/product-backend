@@ -90,6 +90,7 @@ from routers import (
     studio,
     learning_extra,
     notes,
+    notifications,
     profile_photo,
     push,
     routine,
@@ -120,6 +121,7 @@ app.include_router(routine.router)
 app.include_router(coins.router)
 app.include_router(cheers.router)
 app.include_router(push.router)
+app.include_router(notifications.router)
 app.include_router(account.router)
 # Before child.router, so /family and /invite-requests are not read as /{child_id}.
 app.include_router(family.router)

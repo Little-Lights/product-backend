@@ -20,6 +20,7 @@ from schemas.learning_extra import AnswerCheck, HintUse
 from utils.auth import get_current_user
 from utils.coins import NotEnoughCoins, ReusedId, grant_answer, grant_game, jar_dict, prefs_for, spend
 from utils.errors import error_response
+from utils.notify import notify_circle, safe_notify
 
 router = APIRouter(prefix="/api/game")
 
@@ -246,6 +247,22 @@ def submit_play(
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
+
+    skill_title = game.skill.title if getattr(game, "skill", None) and game.skill else "a lesson"
+    child_name = (child.name or "").split()[0] if child.name else "Your child"
+    safe_notify(
+        notify_circle,
+        db,
+        child,
+        skip_id=current_user.id,
+        category="learning",
+        kind="lesson_played",
+        title="Lesson finished",
+        body=f"{child_name} finished {skill_title}.",
+        href="/learn/progress",
+        actor_id=current_user.id,
+        data={"skill_id": game.skill_id, "attempt_id": attempt.id, "won": won},
+    )
 
     return {
         "attempt_id": attempt.id,
