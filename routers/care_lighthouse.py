@@ -31,6 +31,7 @@ from schemas.care_lighthouse import (
 )
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, can_log_medicines, require_care_child, require_care_editor
+from utils.care_events import actor_name, log_care_event
 from utils.errors import error_response
 from utils.notify import notify_circle, safe_notify
 
@@ -269,6 +270,7 @@ def contact_dict(row: Any) -> Dict[str, Any]:
         "name": row.name,
         "role": row.role,
         "phone": row.phone,
+        "clinic": row.clinic,
         "sort_order": row.sort_order,
         "created_at": _iso(row.created_at),
         "updated_at": _iso(row.updated_at),
@@ -445,6 +447,13 @@ def update_lighthouse(
     except Exception:
         return _save_failed(db)
     db.refresh(row)
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "lighthouse_updated",
+        f"{actor_name(current_user) or 'Someone'} updated Lighthouse",
+    )
     return lighthouse_payload(db, child.id, role)
 
 
@@ -487,6 +496,14 @@ def create_allergy(
         actor_id=current_user.id,
         data={"allergy_id": allergy.id},
     )
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "allergy_updated",
+        f"{actor_name(current_user) or 'Someone'} updated Medical history",
+        allergy.name,
+    )
     return JSONResponse(allergy_dict(allergy), status_code=status.HTTP_201_CREATED)
 
 
@@ -521,6 +538,14 @@ def update_allergy(
     except Exception:
         return _save_failed(db)
     db.refresh(allergy)
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "allergy_updated",
+        f"{actor_name(current_user) or 'Someone'} updated Medical history",
+        allergy.name,
+    )
     return allergy_dict(allergy)
 
 
@@ -541,11 +566,20 @@ def delete_allergy(
     ).first()
     if allergy is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Allergy not found", "allergy_not_found")
+    name = allergy.name
     db.delete(allergy)
     try:
         db.commit()
     except Exception:
         return _save_failed(db)
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "allergy_updated",
+        f"{actor_name(current_user) or 'Someone'} updated Medical history",
+        name,
+    )
     return {"detail": "Allergy deleted", "id": allergy_id}
 
 
@@ -613,6 +647,7 @@ def create_contact(
         name=data.name.strip(),
         role=data.role.strip(),
         phone=data.phone.strip(),
+        clinic=(data.clinic or "").strip() or None,
         sort_order=data.sort_order,
     )
     db.add(contact)
@@ -621,6 +656,14 @@ def create_contact(
     except Exception:
         return _save_failed(db)
     db.refresh(contact)
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "contact_updated",
+        f"{actor_name(current_user) or 'Someone'} updated Medical history",
+        contact.name,
+    )
     return JSONResponse(contact_dict(contact), status_code=status.HTTP_201_CREATED)
 
 
@@ -648,13 +691,24 @@ def update_contact(
     for field, value in changes.items():
         if value is None and field in ("name", "role", "phone"):
             return error_response(status.HTTP_400_BAD_REQUEST, "Name, role and phone are required.", "field_required")
-        setattr(contact, field, value.strip() if isinstance(value, str) else value)
+        if field == "clinic":
+            setattr(contact, field, value.strip() if isinstance(value, str) and value.strip() else None)
+        else:
+            setattr(contact, field, value.strip() if isinstance(value, str) else value)
     contact.updated_at = datetime.now()
     try:
         db.commit()
     except Exception:
         return _save_failed(db)
     db.refresh(contact)
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "contact_updated",
+        f"{actor_name(current_user) or 'Someone'} updated Medical history",
+        contact.name,
+    )
     return contact_dict(contact)
 
 
@@ -675,9 +729,18 @@ def delete_contact(
     ).first()
     if contact is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Contact not found", "contact_not_found")
+    name = contact.name
     db.delete(contact)
     try:
         db.commit()
     except Exception:
         return _save_failed(db)
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "contact_updated",
+        f"{actor_name(current_user) or 'Someone'} updated Medical history",
+        name,
+    )
     return {"detail": "Contact deleted", "id": contact_id}

@@ -129,6 +129,8 @@ def share_page_html(payload: Dict[str, Any]) -> str:
         meta.append(f"Until {expires}")
     cards = [
         ("medical", "Emergency", _medical(sections.get("medical"))),
+        ("allergies", "Allergies", _allergies(sections.get("allergies"))),
+        ("seizure", "Seizure", _seizure(sections.get("seizure"))),
         ("about", "About", _about(name, sections.get("about"))),
         ("talks", "Talks", _talks(name, sections.get("talks"))),
         ("food", "Food", _food(sections.get("food"))),
@@ -228,6 +230,75 @@ def _medical(raw: Any) -> str:
         contacts.append(_call(f"{label} ({role})" if role else label, row.get("phone"), filled=not contacts))
     calls = f'<div class="calls">{"".join(contacts)}</div>' if contacts else ""
     return _card("medical", "Medical", "Medical & allergies", "".join(allergies) + steps_html + calls, "medical")
+
+
+def _allergies(raw: Any) -> str:
+    section = _dict(raw)
+    if not section:
+        return ""
+    allergies = []
+    for item in _items(section.get("allergies")):
+        row = _dict(item)
+        name = _text(row.get("name"))
+        if not name:
+            continue
+        severity = _text(row.get("severity"))
+        note = _text(row.get("note"))
+        allergies.append(
+            '<div class="alert">'
+            f'<span class="pill danger">{_e(name)}</span>'
+            + (f'<span class="sev">{_e(severity)}</span>' if severity else "")
+            + (f'<p>{_e(note)}</p>' if note else "")
+            + "</div>"
+        )
+    conditions = _rows(
+        (_dict(item).get("name"), _dict(item).get("note"))
+        for item in _items(section.get("conditions"))
+    )
+    body = "".join(allergies)
+    if conditions:
+        body += f'<p class="label">Conditions and notes</p>{conditions}'
+    return _card("allergies", "Medical", "Allergies & conditions", body, "medical")
+
+
+def _seizure(raw: Any) -> str:
+    section = _dict(raw)
+    if not section:
+        return ""
+    title = _text(section.get("banner_title"))
+    banner = _text(section.get("banner_body"))
+    looks = _chips(_text(item) for item in _items(section.get("looks_like")))
+    steps = "".join(
+        f'<li><span class="num">{index}</span><span><strong>{_e(_dict(item).get("title") or item)}</strong>'
+        + (f'<br/>{_e(_dict(item).get("detail"))}' if _text(_dict(item).get("detail")) else "")
+        + "</span></li>"
+        for index, item in enumerate(_items(section.get("steps")), start=1)
+        if _text(_dict(item).get("title") or item)
+    )
+    steps_html = f'<ol class="steps">{steps}</ol>' if steps else ""
+    location = _text(section.get("medicine_location"))
+    rescue = _dict(section.get("rescue_medicine"))
+    contacts = []
+    for item in _items(section.get("emergency_contacts")):
+        row = _dict(item)
+        label = _text(row.get("name")) or "Contact"
+        role = _text(row.get("role"))
+        contacts.append(_call(f"{label} ({role})" if role else label, row.get("phone"), filled=not contacts))
+    body = ""
+    if banner:
+        body += f'<p class="lede">{_e(banner)}</p>'
+    if looks:
+        body += f'<p class="label">What it looks like</p>{looks}'
+    body += steps_html
+    if location:
+        body += f'<p class="label">Medicine location</p><p class="note">{_e(location)}</p>'
+    if _text(rescue.get("name")):
+        bits = [bit for bit in (_text(rescue.get("name")), _text(rescue.get("dose"))) if bit]
+        body += f'<p class="label">Rescue medicine</p><p class="note">{_e(" · ".join(bits))}</p>'
+    if contacts:
+        body += f'<div class="calls">{"".join(contacts)}</div>'
+    heading = title or "Seizure plan"
+    return _card("seizure", "Emergency", heading, body, "medical")
 
 
 def _food(raw: Any) -> str:

@@ -65,17 +65,26 @@ app.mount("/media", StaticFiles(directory="media"), name="media")
 
 ##### DATABASE #####
 Base.metadata.create_all(bind=engine)
+from sqlalchemy import inspect, text
+
+_pref_columns = {column["name"] for column in inspect(engine).get_columns("notification_prefs")} if "notification_prefs" in inspect(engine).get_table_names() else set()
+if _pref_columns and "email_enabled" not in _pref_columns:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE notification_prefs ADD COLUMN email_enabled BOOLEAN NOT NULL DEFAULT TRUE"))
 ##### ROUTERS #####
 from routers import (
     account,
+    care_access_history,
     care_calm_plan,
     care_documents,
     care_food,
     care_journey,
     care_lighthouse,
+    care_medical_history,
     care_medicines,
     care_notes,
     care_observations,
+    care_seizure_plan,
     care_share,
     cheers,
     child,
@@ -112,6 +121,9 @@ app.include_router(care_journey.router)
 app.include_router(care_documents.router)
 app.include_router(care_notes.router)
 app.include_router(care_observations.router)
+app.include_router(care_medical_history.router)
+app.include_router(care_seizure_plan.router)
+app.include_router(care_access_history.router)
 app.include_router(care_share.router)
 app.include_router(care_share.search_router)
 app.include_router(care_share.public_router)

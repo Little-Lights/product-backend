@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from db.models import (
     CareAllergy,
     CareCalmPlan,
+    CareCondition,
     CareDocument,
     CareEmergencyContact,
     CareEmergencyStep,
@@ -35,14 +36,17 @@ from routers.care_calm_plan import calm_plan_payload
 from routers.care_food import food_payload
 from routers.care_lighthouse import allergy_dict, ensure_lighthouse_from_profile, lighthouse_payload
 from routers.care_medicines import medicine_dict
+from routers.care_seizure_plan import seizure_plan_payload
 from routers.child import require_verified
 from schemas.care_share import SECTION_KEYS, ShareCreate, ShareUpdate
 from utils import rate_limit
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, require_care_child, require_care_editor
+from utils.care_events import log_care_event
 from utils.errors import error_response, rate_limited_response
 from utils.notify import notify_circle, safe_notify
 from utils.share_page import share_ended_html, share_limited_html, share_page_html, wants_html
+from utils.share_tokens import decrypt_share_token, encrypt_share_token, share_public_url
 
 router = APIRouter(prefix="/api/care/children/{child_id}/shares")
 public_router = APIRouter(prefix="/api/share")
@@ -50,6 +54,17 @@ page_router = APIRouter()
 search_router = APIRouter(prefix="/api/care/children/{child_id}")
 
 SHARE_LIMIT = (60, 300)
+SECTION_LABELS = {
+    "about": "About",
+    "talks": "Talks",
+    "medical": "Medical",
+    "food": "Food",
+    "calm": "Calm",
+    "daily": "Daily care",
+    "medicines": "Medicines",
+    "allergies": "Allergies",
+    "seizure": "Seizure plan",
+}
 
 
 def _iso(value: Any) -> Optional[str]:
@@ -77,6 +92,7 @@ def _is_active(row: Any, at: Any = None) -> bool:
 
 
 def share_dict(row: Any) -> Dict[str, Any]:
+    token = decrypt_share_token(getattr(row, "token_encrypted", None))
     return {
         "id": row.id,
         "child_id": row.child_id,
@@ -90,6 +106,8 @@ def share_dict(row: Any) -> Dict[str, Any]:
         "last_opened_at": _iso(row.last_opened_at),
         "created_at": _iso(row.created_at),
         "created_by_name": row.created_by_name or "",
+        "url": share_public_url(token) if token else None,
+        "token": token,
     }
 
 
@@ -183,6 +201,40 @@ def _section_payload(db: Session, child_id: int, enabled: Dict[str, bool]) -> Di
             "medicines": [medicine_dict(row) for row in medicines],
             "medicine_allergies": [allergy_dict(row) for row in medicine_allergies],
         }
+    if enabled.get("allergies"):
+        allergy_rows: Any = (
+            db.query(CareAllergy).filter(CareAllergy.child_id == child_id).order_by(CareAllergy.id).all()
+        )
+        condition_rows: Any = (
+            db.query(CareCondition)
+            .filter(CareCondition.child_id == child_id)
+            .order_by(CareCondition.sort_order, CareCondition.id)
+            .all()
+        )
+        sections["allergies"] = {
+            "allergies": [allergy_dict(row) for row in allergy_rows],
+            "conditions": [
+                {
+                    "id": row.id,
+                    "name": row.name,
+                    "note": row.note or "",
+                    "kind": row.kind or "condition",
+                }
+                for row in condition_rows
+            ],
+        }
+    if enabled.get("seizure"):
+        plan = seizure_plan_payload(db, child_id, "parent")
+        sections["seizure"] = {
+            "exists": plan["exists"],
+            "banner_title": plan["banner_title"],
+            "banner_body": plan["banner_body"],
+            "looks_like": plan["looks_like"],
+            "steps": plan["steps"],
+            "medicine_location": plan["medicine_location"],
+            "rescue_medicine": plan["rescue_medicine"],
+            "emergency_contacts": plan["emergency_contacts"],
+        }
     return sections
 
 
@@ -242,6 +294,7 @@ def create_share(
         expires_at=_expires_at(data.expiry),
         created_by_id=user.id,
         created_by_name=_creator_name(user),
+        token_encrypted=encrypt_share_token(raw_token),
     )
     db.add(row)
     try:
@@ -342,6 +395,14 @@ def revoke_share(
             actor_id=current_user.id,
             data={"share_id": row.id},
         )
+        log_care_event(
+            db,
+            child.id,
+            current_user,
+            "share_revoked",
+            f"Share link for {row.recipient} turned off",
+            share_id=row.id,
+        )
     return share_dict(row)
 
 
@@ -387,6 +448,17 @@ def _read_share(token: str, request: Request, db: Session, html: bool):
             data={"share_id": row.id},
         )
     enabled = {key: bool((row.sections or {}).get(key)) for key in SECTION_KEYS}
+    labels = [SECTION_LABELS[key] for key in SECTION_KEYS if enabled.get(key)]
+    log_care_event(
+        db,
+        child.id,
+        None,
+        "share_opened",
+        f"{row.recipient} opened Lighthouse",
+        f"Viewed {', '.join(labels)}" if labels else "Viewed Lighthouse",
+        share_id=row.id,
+        actor_name_override=row.recipient or "",
+    )
     first_name = (child.name or "").split()[0] if child.name else ""
     body = {
         "child": {

@@ -31,6 +31,7 @@ from utils.invites import (
     accepted_member_invites,
     can_manage,
     family_role,
+    find_invitation_by_code,
     invitation_state,
     mask_email,
     new_invite_code,
@@ -106,9 +107,9 @@ def _managed_member(db: Session, user: Any, member_id: int) -> Any:
     return invite
 
 
-def _own_invite(db: Session, user: Any, invitation_id: int) -> Any:
+def _managed_invite(db: Session, user: Any, invitation_id: int) -> Any:
     invite: Any = db.query(Invitation).filter(Invitation.id == invitation_id).first()
-    if invite is None or invite.profile_id != user.profile.id:
+    if invite is None or not can_manage(family_role(db, user, invite.profile_id)):
         return None
     return invite
 
@@ -138,7 +139,24 @@ def get_family(
     """Members of a family with roles and photos. Parents also see pending invites."""
     require_verified(current_user)
     user: Any = current_user
-    target = profile_id if profile_id is not None else user.profile.id
+    if profile_id is not None:
+        target = profile_id
+    else:
+        target = user.profile.id
+        owns_children = db.query(Child.id).filter(Child.profile_id == user.profile.id).first()
+        if owns_children is None:
+            joined: Any = (
+                db.query(Invitation)
+                .filter(
+                    func.lower(Invitation.email) == (user.email or "").lower(),
+                    Invitation.is_accepted == True,  # noqa: E712
+                    Invitation.revoked_at == None,  # noqa: E711
+                )
+                .order_by(Invitation.id)
+                .first()
+            )
+            if joined is not None:
+                target = joined.profile_id
     role = family_role(db, user, target)
     owner: Any = db.query(Profile).filter(Profile.id == target).first()
     if role is None or owner is None:
@@ -148,6 +166,7 @@ def get_family(
     accepted = db.query(Invitation).filter(
         Invitation.profile_id == target,
         Invitation.is_accepted == True,  # noqa: E712
+        Invitation.revoked_at == None,  # noqa: E711
     ).order_by(Invitation.id).all()
     members = [_owner_dict(owner)]
     members += [_member_dict(db, item) for item in accepted if (item.email or "").lower() != owner_email]
@@ -298,7 +317,7 @@ def preview_invitation(code: str, request: Request, db: Session = Depends(get_db
     result = rate_limit.hit(db, rate_limit.ip_key("invite_preview", rate_limit.client_ip(request)), *PREVIEW_LIMIT)
     if not result.allowed:
         return rate_limited_response(result.retry_after)
-    invite: Any = db.query(Invitation).filter(Invitation.code == code.strip()).order_by(Invitation.id.desc()).first()
+    invite: Any = find_invitation_by_code(db, code)
     if invite is None:
         return error_response(status.HTTP_404_NOT_FOUND, "We couldn't find that invite.", INVITE_NOT_FOUND)
     child_name = invite.child.name.split()[0] if invite.child and invite.child.name else None
@@ -322,7 +341,7 @@ def resend_invitation(
     """New code, another 24 hours, and a fresh email. Works on expired or cancelled invites too."""
     require_verified(current_user)
     user: Any = current_user
-    invite = _own_invite(db, user, invitation_id)
+    invite = _managed_invite(db, user, invitation_id)
     if invite is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Invitation not found", INVITE_NOT_FOUND)
     if invite.is_accepted:
@@ -354,7 +373,7 @@ def cancel_invitation(
 ):
     """Cancel a pending invite but keep it, so the link can say it was cancelled."""
     require_verified(current_user)
-    invite = _own_invite(db, current_user, invitation_id)
+    invite = _managed_invite(db, current_user, invitation_id)
     if invite is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Invitation not found", INVITE_NOT_FOUND)
     if invite.is_accepted:

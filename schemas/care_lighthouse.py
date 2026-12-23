@@ -89,6 +89,7 @@ class ContactCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     role: str = Field(..., min_length=1, max_length=40)
     phone: str = Field(..., min_length=1, max_length=40)
+    clinic: Optional[str] = Field(None, max_length=120)
     sort_order: int = Field(0, ge=0, le=1000)
 
 
@@ -96,4 +97,5 @@ class ContactUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=80)
     role: Optional[str] = Field(None, min_length=1, max_length=40)
     phone: Optional[str] = Field(None, min_length=1, max_length=40)
+    clinic: Optional[str] = Field(None, max_length=120)
     sort_order: Optional[int] = Field(None, ge=0, le=1000)

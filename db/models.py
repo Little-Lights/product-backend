@@ -577,6 +577,7 @@ class DayItem(Base):
     remind_before_min = Column(Integer, nullable=True)
     location = Column(String(200), nullable=True)
     with_name = Column(String(120), nullable=True)
+    outcome = Column(String(200), nullable=True)
     notes = Column(Text, nullable=True)
     who = Column(JSON, nullable=True)
     paused = Column(Boolean, nullable=False, default=False, server_default="0")
@@ -802,6 +803,7 @@ class CareEmergencyContact(Base):
     name = Column(String(80), nullable=False)
     role = Column(String(40), nullable=False)
     phone = Column(String(40), nullable=False)
+    clinic = Column(String(120), nullable=True)
     sort_order = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime, nullable=False, default=_now)
     updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
@@ -975,6 +977,51 @@ class CareShareLink(Base):
     created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_by_name = Column(String(120), nullable=False, default="", server_default="")
     created_at = Column(DateTime, nullable=False, default=_now)
+    token_encrypted = Column(Text, nullable=True)
+
+
+class CareCondition(Base):
+    __tablename__ = "care_conditions"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    note = Column(Text, nullable=False, default="", server_default="")
+    kind = Column(String(20), nullable=False, default="condition", server_default="condition")
+    sort_order = Column(Integer, nullable=False, default=0, server_default="0")
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareSeizurePlan(Base):
+    __tablename__ = "care_seizure_plans"
+    __table_args__ = (UniqueConstraint("child_id", name="uq_care_seizure_plans_child_id"),)
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    banner_title = Column(String(160), nullable=False, default="", server_default="")
+    banner_body = Column(String(240), nullable=False, default="", server_default="")
+    looks_like = Column(JSON, nullable=False, default=list)
+    steps = Column(JSON, nullable=False, default=list)
+    medicine_location = Column(Text, nullable=False, default="", server_default="")
+    rescue_medicine_id = Column(Integer, ForeignKey("care_medicines.id", ondelete="SET NULL"), nullable=True)
+    updated_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
+class CareAccessEvent(Base):
+    __tablename__ = "care_access_events"
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actor_name = Column(String(120), nullable=False, default="", server_default="")
+    share_id = Column(Integer, ForeignKey("care_share_links.id", ondelete="SET NULL"), nullable=True)
+    kind = Column(String(40), nullable=False)
+    title = Column(String(160), nullable=False)
+    detail = Column(String(240), nullable=False, default="", server_default="")
+    created_at = Column(DateTime, nullable=False, default=_now, index=True)
 
 
 class NotificationPrefs(Base):
@@ -983,6 +1030,7 @@ class NotificationPrefs(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     push_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
     in_app_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    email_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
     guardian = Column(Boolean, nullable=False, default=True, server_default=true())
     learning = Column(Boolean, nullable=False, default=True, server_default=true())
     calendar = Column(Boolean, nullable=False, default=True, server_default=true())

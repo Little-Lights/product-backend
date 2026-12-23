@@ -17,6 +17,7 @@ from routers.child import require_verified
 from schemas.care_medicines import DoseLogCreate, MedicineCreate, MedicineUpdate
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, can_log_medicines, require_care_child, require_care_editor
+from utils.care_events import actor_name, log_care_event
 from utils.errors import error_response
 from utils.notify import notify_circle, safe_notify
 
@@ -231,6 +232,14 @@ def create_medicine(
         actor_id=current_user.id,
         data={"medicine_id": row.id},
     )
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "medicine_created",
+        f"{actor_name(current_user) or 'Someone'} added {row.name}",
+        row.dose or "",
+    )
     return JSONResponse(medicine_dict(row), status_code=status.HTTP_201_CREATED)
 
 
@@ -268,6 +277,14 @@ def update_medicine(
     except Exception:
         return _save_failed(db)
     db.refresh(row)
+    log_care_event(
+        db,
+        child.id,
+        current_user,
+        "medicine_updated",
+        f"{actor_name(current_user) or 'Someone'} updated {row.name}",
+        row.dose or "",
+    )
     return medicine_dict(row)
 
 

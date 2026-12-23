@@ -3,7 +3,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-JourneyTag = Literal["Milestone", "From Today", "School", "Home", "Therapy"]
+JourneyTag = Literal["Milestone", "From Today", "School", "Home", "Therapy", "Medical", "Progress"]
 
 
 class JourneyCreate(BaseModel):

@@ -159,6 +159,26 @@ def send_account_deletion_email(to_email, delete_on, grace_days):
     return send_email(to_email, subject, body, text=text)
 
 
+def send_notification_email(to_email, title, body, category_label):
+    """Email the same title and body the app shows for an in-app notification."""
+    from utils.email_templates import render_email
+
+    try:
+        subject, html, text = render_email(
+            "notification",
+            {
+                "title": title or "Little Lights update",
+                "body": body or "Open Little Lights to see this update.",
+                "category_label": category_label or "Update",
+                "to_email": to_email,
+            },
+        )
+    except Exception as exc:
+        print(f"Failed to render notification email: {exc}")
+        return False
+    return send_email(to_email, subject, html, text=text)
+
+
 def send_pin_reset_code_email(to_email, code):
     """Email a code so a grown-up can set a new child-mode PIN."""
     from utils.email_templates import code_expires_minutes

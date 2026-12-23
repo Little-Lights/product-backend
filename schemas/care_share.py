@@ -4,7 +4,7 @@ from typing import Dict, Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 ShareExpiry = Literal["24h", "7d", "until-revoked"]
-SECTION_KEYS = ("about", "talks", "medical", "food", "calm", "daily", "medicines")
+SECTION_KEYS = ("about", "talks", "medical", "food", "calm", "daily", "medicines", "allergies", "seizure")
 
 
 class ShareCreate(BaseModel):

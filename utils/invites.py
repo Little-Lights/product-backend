@@ -1,4 +1,5 @@
 """Invite helpers shared by the family routes, the old accept route and email sign-in."""
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -64,9 +65,40 @@ def invitation_problem(invitation: Any, email: Optional[str] = None) -> Optional
     return None
 
 
+def normalize_invite_code(raw: Optional[str]) -> str:
+    """Uppercase and drop spaces/dashes, then restore LL-XXXX for new codes."""
+    compact = re.sub(r"[\s\-]", "", (raw or "")).upper()
+    if re.fullmatch(r"LL\d{4}", compact):
+        return f"LL-{compact[2:]}"
+    return compact
+
+
+def find_invitation_by_code(db: Session, raw: Optional[str]) -> Any:
+    canonical = normalize_invite_code(raw)
+    if not canonical:
+        return None
+    invite = (
+        db.query(Invitation)
+        .filter(Invitation.code == canonical)
+        .order_by(Invitation.id.desc())
+        .first()
+    )
+    if invite is not None:
+        return invite
+    stripped = (raw or "").strip()
+    if stripped and stripped != canonical:
+        return (
+            db.query(Invitation)
+            .filter(Invitation.code == stripped)
+            .order_by(Invitation.id.desc())
+            .first()
+        )
+    return None
+
+
 def new_invite_code(db: Session) -> str:
     while True:
-        code = f"{secrets.randbelow(10**6):06d}"
+        code = f"LL-{secrets.randbelow(10000):04d}"
         if db.query(Invitation.id).filter(Invitation.code == code).first() is None:
             return code
 
@@ -83,6 +115,7 @@ def accepted_member_invites(db: Session, email: str, profile_id: int) -> List[An
         Invitation.profile_id == profile_id,
         func.lower(Invitation.email) == email.lower(),
         Invitation.is_accepted == True,  # noqa: E712
+        Invitation.revoked_at == None,  # noqa: E711
     ).all()
 
 

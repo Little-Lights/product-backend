@@ -1,0 +1,9 @@
+{{title}}
+
+{{body}}
+
+Open Little Lights to see this update.
+
+--
+You got this email because {{to_email}} has Little Lights email alerts turned on.
+Sent by Little Lights, a calm place for families to care for a child together.

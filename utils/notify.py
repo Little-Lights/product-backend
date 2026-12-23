@@ -1,4 +1,4 @@
-"""Create in-app notifications and send Expo push, honouring each person's prefs.
+"""Create in-app notifications, send Expo push, and email the same update.
 
 A failure here must never undo the action that triggered it. Callers wrap
 notify_* in try/except, and these helpers also swallow send errors.
@@ -11,9 +11,20 @@ from sqlalchemy.orm import Session
 
 from db.models import Child, Invitation, Notification, NotificationPrefs, Profile, PushToken, User
 from utils import push_notification
+from utils.email_sender import send_notification_email
 
 CATEGORIES = ("guardian", "learning", "calendar", "care", "safety", "activity")
-PREF_FIELDS = ("push_enabled", "in_app_enabled", *CATEGORIES)
+PREF_FIELDS = ("push_enabled", "in_app_enabled", "email_enabled", *CATEGORIES)
+# These kinds already send a dedicated invite or join-request email.
+EMAIL_ALREADY_SENT = {"invite_received", "invite_request"}
+CATEGORY_LABELS = {
+    "guardian": "Family",
+    "learning": "Learning",
+    "calendar": "Calendar",
+    "care": "Care",
+    "safety": "Safety",
+    "activity": "Today",
+}
 
 
 def prefs_for(db: Session, user_id: int) -> Any:
@@ -28,7 +39,8 @@ def prefs_for(db: Session, user_id: int) -> Any:
 
 
 def prefs_dict(row: Any) -> Dict[str, Any]:
-    return {field: bool(getattr(row, field)) for field in PREF_FIELDS}
+    values = {field: bool(getattr(row, field, True)) for field in PREF_FIELDS}
+    return values
 
 
 def notification_dict(row: Any) -> Dict[str, Any]:
@@ -69,6 +81,7 @@ def circle_users(db: Session, child: Any, skip_id: Optional[int] = None) -> List
     invites: Any = db.query(Invitation).filter(
         Invitation.profile_id == child.profile_id,
         Invitation.is_accepted == True,  # noqa: E712
+        Invitation.revoked_at == None,  # noqa: E711
     ).all()
     emails = {
         (invite.email or "").strip().lower()
@@ -170,6 +183,23 @@ def notify_user(
         payload["notification_id"] = row_id
     if prefs.push_enabled:
         _push(db, user_id, title[:120], (body or "")[:300], payload)
+    if bool(getattr(prefs, "email_enabled", True)) and kind not in EMAIL_ALREADY_SENT:
+        _email(user, category, title[:120], (body or "")[:300])
+
+
+def _email(user: Any, category: str, title: str, body: str) -> None:
+    address = (getattr(user, "email", None) or "").strip()
+    if not address:
+        return
+    try:
+        send_notification_email(
+            address,
+            title,
+            body,
+            CATEGORY_LABELS.get(category, "Update"),
+        )
+    except Exception:
+        return
 
 
 def notify_users(db: Session, users: Iterable[Any], **kwargs: Any) -> None:

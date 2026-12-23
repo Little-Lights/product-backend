@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from datetime import date
 from typing import List, Optional
 
@@ -28,11 +28,20 @@ class InvitationCreate(BaseModel):
     email: EmailStr
     role: RoleType = RoleType.GUARDIAN
     child_id: Optional[int] = None
+    label: Optional[str] = Field(None, max_length=80)
 
     @field_validator("role", mode="before")
     @classmethod
     def parse_role(cls, value):
         return _enum_name_or_value(RoleType, value)
+
+    @field_validator("label")
+    @classmethod
+    def clean_label(cls, value):
+        if value is None:
+            return None
+        cleaned = " ".join(value.split())
+        return cleaned or None
 
 
 class InvitationAccept(BaseModel):

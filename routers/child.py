@@ -8,7 +8,17 @@ from db.models import get_db, User, Child, Invitation, RoleType, GenderType
 from schemas.child import ChildCreate, InvitationCreate, InvitationAccept
 from utils.auth import get_current_user
 from utils.file_handler import save_image, delete_file, get_file_url
-from utils.email_sender import generate_otp, send_invitation_email
+from utils.email_sender import send_invitation_email
+from utils.email_templates import invite_link
+from utils.invites import (
+    INVITE_TTL,
+    can_manage,
+    family_role,
+    find_invitation_by_code,
+    invitation_problem,
+    invitation_state,
+    new_invite_code,
+)
 from utils.notify import notify_user, owner_user, safe_notify, user_by_email
 from fastapi.responses import JSONResponse
 
@@ -27,6 +37,7 @@ def accepted_invites(db: Session, user: User, child: Child):
     return db.query(Invitation).filter(
         func.lower(Invitation.email) == user.email.lower(),
         Invitation.is_accepted == True,
+        Invitation.revoked_at == None,
         Invitation.profile_id == child.profile_id,
         or_(Invitation.child_id == None, Invitation.child_id == child.id),
     ).all()
@@ -41,9 +52,9 @@ def access_level(db: Session, user: User, child: Child):
     roles = {invite.role for invite in invites}
     if RoleType.PARENT in roles:
         return "parent"
-    if RoleType.GUARDIAN in roles:
+    if roles & {RoleType.GUARDIAN, RoleType.FAMILY, RoleType.CARER}:
         return "guardian"
-    if RoleType.EXTERNAL_ACCESS in roles:
+    if roles & {RoleType.EXTERNAL_ACCESS, RoleType.THERAPIST, RoleType.SCHOOL}:
         return "external"
     return None
 
@@ -90,6 +101,7 @@ def child_dict(child: Child, access: str):
 
 
 def invitation_dict(invitation: Invitation):
+    code = invitation.code
     return {
         "id": invitation.id,
         "profile_id": invitation.profile_id,
@@ -98,6 +110,13 @@ def invitation_dict(invitation: Invitation):
         "role": invitation.role.name if invitation.role else None,
         "is_accepted": invitation.is_accepted,
         "created_at": invitation.created_at.isoformat() if invitation.created_at else None,
+        "code": code,
+        "label": invitation.label,
+        "state": invitation_state(invitation),
+        "expires_at": invitation.expires_at.isoformat() if invitation.expires_at else None,
+        "revoked_at": invitation.revoked_at.isoformat() if invitation.revoked_at else None,
+        "accepted_at": invitation.accepted_at.isoformat() if invitation.accepted_at else None,
+        "link": invite_link(code) if code else None,
     }
 
 
@@ -147,6 +166,7 @@ def visible_children(db: Session, user: User):
     invites = db.query(Invitation).filter(
         func.lower(Invitation.email) == user.email.lower(),
         Invitation.is_accepted == True,
+        Invitation.revoked_at == None,
     ).all()
     for invite in invites:
         if invite.child_id:
@@ -211,30 +231,54 @@ def create_invitation(
         raise HTTPException(status_code=400, detail="You cannot invite yourself")
 
     child = None
+    family_profile_id = current_user.profile.id
     if data.child_id:
         child = db.query(Child).filter(Child.id == data.child_id).first()
-        if not child or child.profile_id != current_user.profile.id:
+        if not child or not can_manage(family_role(db, current_user, child.profile_id)):
             raise HTTPException(status_code=404, detail="Child not found")
+        family_profile_id = child.profile_id
+    else:
+        owns_children = db.query(Child.id).filter(Child.profile_id == current_user.profile.id).first()
+        if owns_children is None:
+            joined = (
+                db.query(Invitation)
+                .filter(
+                    func.lower(Invitation.email) == current_user.email.lower(),
+                    Invitation.is_accepted == True,
+                    Invitation.revoked_at == None,
+                )
+                .order_by(Invitation.id)
+                .first()
+            )
+            if joined is not None:
+                family_profile_id = joined.profile_id
+        if not can_manage(family_role(db, current_user, family_profile_id)):
+            raise HTTPException(status_code=403, detail="You cannot invite people to this family")
 
-    existing = db.query(Invitation).filter(
-        Invitation.profile_id == current_user.profile.id,
-        func.lower(Invitation.email) == data.email.lower(),
-        Invitation.child_id == data.child_id,
-        Invitation.is_accepted == False,
-    ).first()
-    if existing:
+    pending = [
+        item
+        for item in db.query(Invitation).filter(
+            Invitation.profile_id == family_profile_id,
+            func.lower(Invitation.email) == data.email.lower(),
+            Invitation.child_id == data.child_id,
+            Invitation.is_accepted == False,
+        ).all()
+        if invitation_state(item) == "pending"
+    ]
+    if pending:
         raise HTTPException(status_code=400, detail="An invitation is already pending for this email")
 
-    code = generate_otp(6)
-    while db.query(Invitation).filter(Invitation.code == code).first():
-        code = generate_otp(6)
+    code = new_invite_code(db)
+    label = (data.label or "").strip() or None
 
     invitation = Invitation(
-        profile_id=current_user.profile.id,
+        profile_id=family_profile_id,
         child_id=data.child_id,
         email=data.email.lower(),
         code=code,
         role=data.role,
+        label=label,
+        expires_at=datetime.now() + INVITE_TTL,
     )
     db.add(invitation)
     try:
@@ -278,16 +322,26 @@ def accept_invitation(
     db: Session = Depends(get_db),
 ):
     require_verified(current_user)
-    invitation = db.query(Invitation).filter(
-        Invitation.code == data.code,
-        Invitation.is_accepted == False,
-    ).first()
+    invitation = find_invitation_by_code(db, data.code)
     if not invitation:
         raise HTTPException(status_code=404, detail="Invitation not found")
     if invitation.email.lower() != current_user.email.lower():
         raise HTTPException(status_code=400, detail="This invitation was sent to a different email")
 
+    already = bool(invitation.is_accepted)
+    if already:
+        body = invitation_dict(invitation)
+        body["child_id"] = invitation.child_id
+        body["role"] = invitation.role.name if invitation.role else None
+        body["profile_id"] = invitation.profile_id
+        return body
+
+    problem = invitation_problem(invitation, current_user.email)
+    if problem is not None:
+        raise HTTPException(status_code=problem.status_code, detail=problem.detail)
+
     invitation.is_accepted = True
+    invitation.accepted_at = datetime.now()
     try:
         db.commit()
         db.refresh(invitation)
@@ -307,7 +361,11 @@ def accept_invitation(
                 actor_id=current_user.id,
                 data={"invitation_id": invitation.id},
             )
-        return invitation_dict(invitation)
+        body = invitation_dict(invitation)
+        body["child_id"] = invitation.child_id
+        body["role"] = invitation.role.name if invitation.role else None
+        body["profile_id"] = invitation.profile_id
+        return body
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
@@ -323,6 +381,8 @@ def revoke_invitation(
     invitation = db.query(Invitation).filter(Invitation.id == invitation_id).first()
     if not invitation or invitation.profile_id != current_user.profile.id:
         raise HTTPException(status_code=404, detail="Invitation not found")
+    if invitation.is_accepted:
+        raise HTTPException(status_code=409, detail="Remove the member instead")
     db.delete(invitation)
     db.commit()
     return {"detail": "Invitation revoked"}
@@ -354,6 +414,7 @@ def get_child_people(
     invites = db.query(Invitation).filter(
         Invitation.profile_id == child.profile_id,
         Invitation.is_accepted == True,
+        Invitation.revoked_at == None,
         or_(Invitation.child_id == None, Invitation.child_id == child.id),
     ).all()
     for invite in invites:
@@ -361,7 +422,10 @@ def get_child_people(
             continue
         account = db.query(User).filter(func.lower(User.email) == invite.email.lower()).first()
         profile = account.profile if account else None
-        access = "parent" if invite.role == RoleType.PARENT else "guardian" if invite.role == RoleType.GUARDIAN else "external"
+        mapped = access_level(db, account, child) if account else None
+        access = mapped if mapped in ("parent", "guardian", "external") else (
+            "parent" if invite.role == RoleType.PARENT else "guardian" if invite.role in (RoleType.GUARDIAN, RoleType.FAMILY, RoleType.CARER) else "external"
+        )
         people.append({
             "user_id": account.id if account else None,
             "name": profile.name if profile else None,

@@ -175,7 +175,7 @@ def family_impact(db: Session, user: Any) -> Dict[str, Any]:
 
 # ---------- export ----------
 
-SECRET_COLUMNS = {"password", "pin_hash", "code", "otp", "code_hash", "token", "token_hash"}
+SECRET_COLUMNS = {"password", "pin_hash", "code", "otp", "code_hash", "token", "token_hash", "token_encrypted"}
 FILE_COLUMNS = {"avatar_url", "photo_url", "media_url"}
 
 
@@ -205,6 +205,7 @@ CHILD_TABLES = (
     "care_safe_foods", "care_mealtime_tips", "care_meal_check_ins", "care_medicines", "care_dose_logs",
     "care_calm_plans", "care_journey_moments", "care_documents", "care_notes",
     "care_observations", "care_share_links",
+    "care_conditions", "care_seizure_plans", "care_access_events",
 )
 
 
@@ -226,7 +227,7 @@ def export_family(db: Session, user: Any, profile: Any) -> Dict[str, Any]:
         for name in CHILD_TABLES:
             model = models[name]
             rows: Any = db.query(model).filter(model.child_id == child.id).order_by(*list(model.__table__.primary_key.columns)).all()
-            drop = ("token_hash",) if name == "care_share_links" else ()
+            drop = ("token_hash", "token_encrypted") if name == "care_share_links" else ()
             items = [row_dict(row, drop=drop) for row in rows]
             if name == "routines":
                 for item, row in zip(items, rows, strict=True):
