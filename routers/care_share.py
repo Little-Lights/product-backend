@@ -36,7 +36,7 @@ from routers.care_food import food_payload
 from routers.care_lighthouse import allergy_dict, ensure_lighthouse_from_profile, lighthouse_payload
 from routers.care_medicines import medicine_dict
 from routers.child import require_verified
-from schemas.care_share import SECTION_KEYS, ShareCreate
+from schemas.care_share import SECTION_KEYS, ShareCreate, ShareUpdate
 from utils import rate_limit
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, require_care_child, require_care_editor
@@ -251,6 +251,44 @@ def create_share(
     body = share_dict(row)
     body["token"] = raw_token
     return JSONResponse(body, status_code=status.HTTP_201_CREATED)
+
+
+@router.patch("/{share_id}", response_model=None)
+def update_share(
+    child_id: int,
+    share_id: int,
+    data: ShareUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    require_verified(current_user)
+    loaded = _parents_only(db, current_user, child_id)
+    if not isinstance(loaded, tuple):
+        return loaded
+    child, _role = loaded
+    row: Any = db.query(CareShareLink).filter(
+        CareShareLink.id == share_id, CareShareLink.child_id == child.id
+    ).first()
+    if row is None:
+        return error_response(status.HTTP_404_NOT_FOUND, "Share link not found", "share_not_found")
+    if not _is_active(row):
+        return error_response(status.HTTP_409_CONFLICT, "This share link has ended", "share_link_ended")
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        return error_response(status.HTTP_400_BAD_REQUEST, "Nothing to change", "nothing_to_change")
+    if "recipient" in changes and changes["recipient"] is not None:
+        row.recipient = changes["recipient"]
+    if "expiry" in changes and changes["expiry"] is not None:
+        row.expiry = changes["expiry"]
+        row.expires_at = _expires_at(changes["expiry"])
+    if "sections" in changes and changes["sections"] is not None:
+        row.sections = changes["sections"]
+    try:
+        db.commit()
+    except Exception:
+        return _save_failed(db)
+    db.refresh(row)
+    return share_dict(row)
 
 
 @router.post("/{share_id}/revoke", response_model=None)

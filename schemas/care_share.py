@@ -28,3 +28,29 @@ class ShareCreate(BaseModel):
         if not any(cleaned.values()):
             raise ValueError("at least one section must be enabled")
         return cleaned
+
+
+class ShareUpdate(BaseModel):
+    recipient: Optional[str] = Field(None, min_length=1, max_length=120)
+    expiry: Optional[ShareExpiry] = None
+    sections: Optional[Dict[str, bool]] = None
+
+    @field_validator("recipient")
+    @classmethod
+    def _recipient(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("recipient is required")
+        return cleaned
+
+    @field_validator("sections")
+    @classmethod
+    def _sections(cls, value: Optional[Dict[str, bool]]) -> Optional[Dict[str, bool]]:
+        if value is None:
+            return None
+        cleaned = {key: bool(value.get(key)) for key in SECTION_KEYS}
+        if not any(cleaned.values()):
+            raise ValueError("at least one section must be enabled")
+        return cleaned
