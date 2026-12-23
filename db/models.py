@@ -937,6 +937,28 @@ class CareNote(Base):
     updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
 
 
+class CareObservation(Base):
+    __tablename__ = "care_observations"
+    __table_args__ = (
+        UniqueConstraint("child_id", "kind", "period_start", name="uq_care_observations_child_kind_period"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(16), nullable=False)
+    period_start = Column(String(10), nullable=False)
+    mood = Column(String(32), nullable=False)
+    sleep = Column(String(32), nullable=False)
+    communication = Column(String(40), nullable=False)
+    meals = Column(String(32), nullable=False)
+    behaviour = Column(String(40), nullable=False)
+    note = Column(Text, nullable=False, default="", server_default="")
+    author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    author_name = Column(String(120), nullable=False, default="", server_default="")
+    created_at = Column(DateTime, nullable=False, default=_now)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
+
+
 class CareShareLink(Base):
     __tablename__ = "care_share_links"
 

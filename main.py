@@ -75,6 +75,7 @@ from routers import (
     care_lighthouse,
     care_medicines,
     care_notes,
+    care_observations,
     care_share,
     cheers,
     child,
@@ -109,6 +110,7 @@ app.include_router(care_calm_plan.router)
 app.include_router(care_journey.router)
 app.include_router(care_documents.router)
 app.include_router(care_notes.router)
+app.include_router(care_observations.router)
 app.include_router(care_share.router)
 app.include_router(care_share.search_router)
 app.include_router(care_share.public_router)

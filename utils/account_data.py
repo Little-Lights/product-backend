@@ -204,7 +204,7 @@ CHILD_TABLES = (
     "care_lighthouses", "care_allergies", "care_emergency_steps", "care_emergency_contacts",
     "care_safe_foods", "care_mealtime_tips", "care_meal_check_ins", "care_medicines", "care_dose_logs",
     "care_calm_plans", "care_journey_moments", "care_documents", "care_notes",
-    "care_share_links",
+    "care_observations", "care_share_links",
 )
 
 
