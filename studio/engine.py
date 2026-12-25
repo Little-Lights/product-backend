@@ -136,6 +136,25 @@ def _save(job: dict) -> None:
     _write(job["id"], job)
 
 
+def _alive(job_id: str) -> bool:
+    job = _read(job_id)
+    return bool(job) and not job.get("cancelled")
+
+
+def _stopped(job_id: str):
+    return lambda: not _alive(job_id)
+
+
+def _update_alive(job_id: str, mutate) -> dict:
+    with _LOCK:
+        job = _read(job_id)
+        if job is None or job.get("cancelled"):
+            return None
+        mutate(job)
+        _save(job)
+        return job
+
+
 def public_job(job: dict) -> dict:
     media = dict(job.get("media") or {})
     folder = ROOT / job["id"]
@@ -237,6 +256,8 @@ def start_job(filename: str, raw: bytes) -> dict:
         "media": {},
         "skill_id": None,
         "working": None,
+        "as_draft": True,
+        "cancelled": False,
     }
     with _LOCK:
         _write(job_id, job)
@@ -283,6 +304,7 @@ def list_jobs() -> list:
             "id": job["id"],
             "title": lesson.get("title") or job.get("source_name") or "Untitled lesson",
             "source_name": job.get("source_name"),
+            "status": job.get("status"),
             "updated": path.stat().st_mtime,
         })
     rows.sort(key=lambda item: item["updated"], reverse=True)
@@ -308,12 +330,14 @@ def delete_draft(job_id: str) -> bool:
             return False
         if job["status"] == "saved":
             raise RuntimeError("A saved lesson cannot be deleted from drafts")
-        if job.get("working") or job["status"] in _ACTIVE:
-            raise RuntimeError("Wait until this lesson finishes generating")
+        job["cancelled"] = True
+        job["status"] = "cancelled"
+        job["working"] = None
+        _save(job)
         folder = (ROOT / job_id).resolve()
         if ROOT.resolve() not in folder.parents:
             raise RuntimeError("Draft not found")
-        shutil.rmtree(folder)
+        shutil.rmtree(folder, ignore_errors=True)
         return True
 
 
@@ -481,7 +505,7 @@ def _save_png(raw: bytes, dest: Path) -> None:
 def fail_interrupted_jobs() -> None:
     for path in ROOT.glob("*/job.json"):
         job = json.loads(path.read_text())
-        if job.get("status") not in _ACTIVE:
+        if job.get("cancelled") or job.get("status") not in _ACTIVE:
             continue
         media = job.get("media") or {}
         lesson = job.get("lesson") or {}
@@ -518,101 +542,99 @@ def _require_editable(job: dict) -> None:
 
 def _run(job_id: str) -> None:
     try:
-        with _LOCK:
-            job = _read(job_id)
-            job["status"] = "writing"
-            job["working"] = None
-            _save(job)
-            source = job["source_text"]
+        job = _update_alive(job_id, lambda current: current.update({"status": "writing", "working": None}))
+        if job is None:
+            return
+        source = job["source_text"]
         lesson = _write_lesson(source)
-        with _LOCK:
-            job = _read(job_id)
-            job["lesson"] = lesson.model_dump(mode="json")
-            job["status"] = "drawing"
-            job["media"] = {"thumbnail": None, "video": None, "steps": {}, "questions": {}}
-            _save(job)
+        if not _alive(job_id):
+            return
+        job = _update_alive(job_id, lambda current: current.update({
+            "lesson": lesson.model_dump(mode="json"),
+            "status": "drawing",
+            "media": {"thumbnail": None, "video": None, "steps": {}, "questions": {}},
+        }))
+        if job is None:
+            return
         folder = ROOT / job_id
+        stop = _stopped(job_id)
         thumb = folder / "thumbnail.png"
-        higgsfield_image(lesson.thumbnail_prompt, thumb, aspect_ratio="1:1")
-        with _LOCK:
-            job = _read(job_id)
-            job["media"]["thumbnail"] = thumb.name
-            _save(job)
+        higgsfield_image(lesson.thumbnail_prompt, thumb, aspect_ratio="1:1", should_stop=stop)
+        if _update_alive(job_id, lambda current: current["media"].__setitem__("thumbnail", thumb.name)) is None:
+            return
         step_files = {}
         for index, step in enumerate(lesson.steps):
+            if not _alive(job_id):
+                return
             image = folder / f"step-{index}.png"
-            higgsfield_image(step.thumbnail_prompt, image, aspect_ratio="1:1")
+            higgsfield_image(step.thumbnail_prompt, image, aspect_ratio="1:1", should_stop=stop)
             step_files[str(index)] = image.name
-            with _LOCK:
-                job = _read(job_id)
-                job["media"]["steps"] = dict(step_files)
-                _save(job)
+            if _update_alive(job_id, lambda current, files=dict(step_files): current["media"].__setitem__("steps", files)) is None:
+                return
         question_files = {}
         for index, question in enumerate(lesson.questions):
             if question.question_type != GameKind.IMAGE_GUESS:
                 continue
+            if not _alive(job_id):
+                return
             image = folder / f"question-{index}.png"
-            higgsfield_image(question.image_prompt, image, aspect_ratio="1:1")
+            higgsfield_image(question.image_prompt, image, aspect_ratio="1:1", should_stop=stop)
             question_files[str(index)] = image.name
-            with _LOCK:
-                job = _read(job_id)
-                job["media"]["questions"] = dict(question_files)
-                _save(job)
-        with _LOCK:
-            job = _read(job_id)
-            current = LessonDraft.model_validate(job["lesson"]) if job.get("lesson") else lesson
-            job["status"] = "filming"
-            _save(job)
+            if _update_alive(job_id, lambda current, files=dict(question_files): current["media"].__setitem__("questions", files)) is None:
+                return
+        job = _update_alive(job_id, lambda current: current.update({"status": "filming"}))
+        if job is None:
+            return
+        current = LessonDraft.model_validate(job["lesson"]) if job.get("lesson") else lesson
         video = folder / "lesson.mp4"
-        higgsfield_video(_video_prompt(current), video, _video_seconds(current.narration))
-        with _LOCK:
-            job = _read(job_id)
-            job["media"] = {
+        higgsfield_video(_video_prompt(current), video, _video_seconds(current.narration), should_stop=stop)
+        _update_alive(job_id, lambda current: current.update({
+            "media": {
                 "thumbnail": thumb.name,
                 "video": video.name,
                 "steps": step_files,
                 "questions": question_files,
-            }
-            job["status"] = "ready"
-            job["error"] = None
-            job["working"] = None
-            _save(job)
+            },
+            "status": "ready",
+            "error": None,
+            "working": None,
+        }))
     except Exception as exc:
-        with _LOCK:
-            job = _read(job_id)
-            if job is None:
-                return
-            job["status"] = "failed"
-            job["error"] = str(exc)
-            job["working"] = None
-            _save(job)
+        if not _alive(job_id):
+            return
+        _update_alive(job_id, lambda current: current.update({
+            "status": "failed",
+            "error": str(exc),
+            "working": None,
+        }))
 
 
 def _revise(job_id: str, part: str, index: int) -> None:
     try:
-        with _LOCK:
-            job = _read(job_id)
-            lesson = LessonDraft.model_validate(job["lesson"])
+        job = _read(job_id)
+        if job is None or job.get("cancelled"):
+            return
+        lesson = LessonDraft.model_validate(job["lesson"])
         folder = ROOT / job_id
+        stop = _stopped(job_id)
         if part == "thumbnail":
             dest = folder / "thumbnail.png"
-            higgsfield_image(lesson.thumbnail_prompt, dest, aspect_ratio="1:1")
+            higgsfield_image(lesson.thumbnail_prompt, dest, aspect_ratio="1:1", should_stop=stop)
             filename = dest.name
         elif part == "step":
             dest = folder / f"step-{index}.png"
-            higgsfield_image(lesson.steps[index].thumbnail_prompt, dest, aspect_ratio="1:1")
+            higgsfield_image(lesson.steps[index].thumbnail_prompt, dest, aspect_ratio="1:1", should_stop=stop)
             filename = dest.name
         elif part == "question":
             dest = folder / f"question-{index}.png"
-            higgsfield_image(lesson.questions[index].image_prompt, dest, aspect_ratio="1:1")
+            higgsfield_image(lesson.questions[index].image_prompt, dest, aspect_ratio="1:1", should_stop=stop)
             filename = dest.name
         else:
             dest = folder / "lesson.mp4"
-            higgsfield_video(_video_prompt(lesson), dest, _video_seconds(lesson.narration))
+            higgsfield_video(_video_prompt(lesson), dest, _video_seconds(lesson.narration), should_stop=stop)
             filename = dest.name
-        with _LOCK:
-            job = _read(job_id)
-            media = job.get("media") or {"thumbnail": None, "video": None, "steps": {}, "questions": {}}
+        def finish(current):
+            media = current.get("media") or {"thumbnail": None, "video": None, "steps": {}, "questions": {}}
             if part == "thumbnail":
                 media["thumbnail"] = filename
             elif part == "video":
@@ -625,26 +647,25 @@ def _revise(job_id: str, part: str, index: int) -> None:
                 questions = dict(media.get("questions") or {})
                 questions[str(index)] = filename
                 media["questions"] = questions
-            job["media"] = media
-            job["working"] = None
-            job["error"] = None
+            current["media"] = media
+            current["working"] = None
+            current["error"] = None
             pictures_ready = bool(media.get("thumbnail")) and len(media.get("steps") or {}) >= len(lesson.steps)
-            job["status"] = "ready" if pictures_ready and media.get("video") else "failed"
-            if job["status"] == "failed" and not media.get("video"):
-                job["error"] = "The video is still missing. Remake only the video when you are ready."
-            _save(job)
+            current["status"] = "ready" if pictures_ready and media.get("video") else "failed"
+            if current["status"] == "failed" and not media.get("video"):
+                current["error"] = "The video is still missing. Remake only the video when you are ready."
+        _update_alive(job_id, finish)
     except Exception as exc:
-        with _LOCK:
-            job = _read(job_id)
-            if job is None:
-                return
-            media = job.get("media") or {}
-            lesson = job.get("lesson") or {}
-            pictures_ready = bool(media.get("thumbnail")) and len(media.get("steps") or {}) >= len(lesson.get("steps") or [])
-            job["working"] = None
-            job["error"] = str(exc)
-            job["status"] = "ready" if pictures_ready and media.get("video") else "failed"
-            _save(job)
+        if not _alive(job_id):
+            return
+        def fail(current):
+            media = current.get("media") or {}
+            lesson_data = current.get("lesson") or {}
+            pictures_ready = bool(media.get("thumbnail")) and len(media.get("steps") or {}) >= len(lesson_data.get("steps") or [])
+            current["working"] = None
+            current["error"] = str(exc)
+            current["status"] = "ready" if pictures_ready and media.get("video") else "failed"
+        _update_alive(job_id, fail)
 
 
 def _video_seconds(narration: str) -> int:

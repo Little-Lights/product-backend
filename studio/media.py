@@ -59,7 +59,7 @@ def _api_error(response: requests.Response, label: str) -> None:
     raise RuntimeError(f"{label} failed ({response.status_code}): {detail}")
 
 
-def higgsfield_image(prompt: str, dest: Path, aspect_ratio: str = "1:1") -> None:
+def higgsfield_image(prompt: str, dest: Path, aspect_ratio: str = "1:1", should_stop=None) -> None:
     auth = _higgsfield_auth()
     response = requests.post(
         HIGGSFIELD_IMAGE,
@@ -82,6 +82,8 @@ def higgsfield_image(prompt: str, dest: Path, aspect_ratio: str = "1:1") -> None
     if not status_url:
         raise RuntimeError("Higgsfield did not return a status URL")
     for _ in range(90):
+        if should_stop and should_stop():
+            raise RuntimeError("Lesson generation was cancelled")
         time.sleep(2)
         check = requests.get(status_url, headers={"Authorization": auth}, timeout=30)
         _api_error(check, "Higgsfield")
@@ -100,7 +102,7 @@ def higgsfield_image(prompt: str, dest: Path, aspect_ratio: str = "1:1") -> None
     raise TimeoutError("Higgsfield image timed out")
 
 
-def higgsfield_video(prompt: str, dest: Path, duration: int) -> None:
+def higgsfield_video(prompt: str, dest: Path, duration: int, should_stop=None) -> None:
     auth = _higgsfield_auth()
     response = requests.post(
         HIGGSFIELD_VIDEO,
@@ -124,6 +126,8 @@ def higgsfield_video(prompt: str, dest: Path, duration: int) -> None:
     if not status_url:
         raise RuntimeError("Higgsfield did not return a status URL")
     for _ in range(400):
+        if should_stop and should_stop():
+            raise RuntimeError("Lesson generation was cancelled")
         time.sleep(3)
         check = requests.get(status_url, headers={"Authorization": auth}, timeout=30)
         _api_error(check, "Higgsfield")

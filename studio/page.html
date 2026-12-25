@@ -119,6 +119,9 @@
         <h2>Making the lesson</h2>
         <p class="muted" id="source-name"></p>
         <div class="progress" id="progress"></div>
+        <div class="actions">
+          <button type="button" id="stop-generate" class="danger">Stop and delete</button>
+        </div>
       </div>
     </section>
 
@@ -246,18 +249,8 @@
         errorEl.textContent = err.message;
         return;
       }
-      jobId = null;
-      job = null;
-      dirty = false;
-      categoryId = "";
-      if (timer) clearTimeout(timer);
-      localStorage.removeItem("studio_job");
-      history.replaceState(null, "", "/studio");
-      fileInput.value = "";
-      document.querySelector("#file-label").textContent = "No file selected";
       errorEl.textContent = "";
-      noticeEl.textContent = "";
-      showStage("upload");
+      resetStudio();
       loadDrafts();
     }
 
@@ -276,6 +269,7 @@
         <div class="draft-row">
           <button type="button" class="draft" data-draft="${draft.id}">
             <strong>${esc(draft.title)}</strong>
+            <span>${esc(draftLabel(draft.status))}</span>
           </button>
           <button type="button" class="danger" data-delete="${draft.id}">Delete</button>
         </div>
@@ -297,12 +291,34 @@
             errorEl.textContent = body.detail || "Could not delete that draft";
             return;
           }
-          if (localStorage.getItem("studio_job") === button.dataset.delete) {
-            localStorage.removeItem("studio_job");
+          errorEl.textContent = "";
+          if (jobId === button.dataset.delete || localStorage.getItem("studio_job") === button.dataset.delete) {
+            resetStudio();
           }
           loadDrafts();
         };
       });
+    }
+
+    function draftLabel(status) {
+      if (["reading", "writing", "drawing", "filming"].includes(status)) return "Generating";
+      if (status === "failed") return "Needs attention";
+      if (status === "ready") return "Ready to review";
+      return "Draft";
+    }
+
+    function resetStudio() {
+      jobId = null;
+      job = null;
+      dirty = false;
+      categoryId = "";
+      if (timer) clearTimeout(timer);
+      localStorage.removeItem("studio_job");
+      history.replaceState(null, "", "/studio");
+      fileInput.value = "";
+      document.querySelector("#file-label").textContent = "No file selected";
+      noticeEl.textContent = "";
+      showStage("upload");
     }
 
     function markDirty() {
@@ -806,6 +822,18 @@
       } catch (err) {
         errorEl.textContent = err.message;
       }
+    };
+    document.querySelector("#stop-generate").onclick = async () => {
+      if (!jobId || !confirm("Stop this lesson and delete the draft?")) return;
+      const response = await fetch("/studio/jobs/" + jobId, { method: "DELETE" });
+      const body = await response.json();
+      if (!response.ok) {
+        errorEl.textContent = body.detail || "Could not delete that draft";
+        return;
+      }
+      errorEl.textContent = "";
+      resetStudio();
+      loadDrafts();
     };
     document.querySelector("#again").onclick = async () => {
       if (!confirm("Rebuild the whole lesson? This replaces the current text, pictures, and video.")) return;
