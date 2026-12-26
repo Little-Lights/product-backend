@@ -98,7 +98,7 @@ def food_payload(db: Session, child_id: int, role: str) -> Dict[str, Any]:
 
 
 def _load_care(db: Session, user: Any, child_id: int) -> Union[Tuple[Any, str], JSONResponse]:
-    return require_care_child(db, user, child_id)
+    return require_care_child(db, user, child_id, permission="passport")
 
 
 def _editor(db: Session, user: Any, child_id: int) -> Union[Tuple[Any, str], JSONResponse]:

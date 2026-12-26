@@ -17,6 +17,8 @@ class ChildCreate(BaseModel):
     birth_date: Optional[date] = None
     categories: Optional[List[ChildCategory]] = None
     personalization_questions: Optional[dict] = None
+    pronouns: Optional[str] = Field(None, max_length=40)
+    calls_you: Optional[str] = Field(None, max_length=40)
 
     @field_validator("gender", mode="before")
     @classmethod

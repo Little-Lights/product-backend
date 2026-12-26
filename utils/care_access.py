@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from db.models import Child, Invitation, RoleType
 from utils.errors import error_response
+from utils.member_permissions import require_member_permission
 
 CARE_VIEWERS = ("owner", "parent", "carer", "therapist")
 CARE_EDITORS = ("owner", "parent")
@@ -26,6 +27,7 @@ _INVITE_CARE_ROLE = {
     RoleType.GUARDIAN: "carer",
     RoleType.FAMILY: "carer",
     RoleType.CARER: "carer",
+    RoleType.EXTERNAL_ACCESS: "carer",
     RoleType.THERAPIST: "therapist",
     RoleType.SCHOOL: "therapist",
 }
@@ -72,11 +74,16 @@ def require_care_editor(role: Optional[str]) -> Optional[JSONResponse]:
 
 
 def require_care_child(
-    db: Session, user: Any, child_id: int
+    db: Session, user: Any, child_id: int, permission: Optional[str] = None
 ) -> Union[Tuple[Any, str], JSONResponse]:
-    """(child, role) when this user can see Care for the child, else 404 child_not_found."""
+    """(child, role) when this user can see Care for the child, else 404/403."""
     child: Any = db.query(Child).filter(Child.id == child_id).first()
     role = care_role(db, user, child) if child is not None else None
     if child is None or role is None:
         return error_response(404, "Child not found", "child_not_found")
+    if permission is not None:
+        denied = require_member_permission(db, user, child, permission)
+        if denied is not None:
+            return denied
     return child, role
+

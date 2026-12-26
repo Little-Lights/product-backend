@@ -18,10 +18,10 @@ from fastapi import APIRouter, Depends, Header, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from db.models import Profile, User, get_db
+from db.models import Profile, User, UserConsent, get_db
 from routers.child import require_verified
 from routers.coins import child_mode_of
-from schemas.account import DeletionRequest
+from schemas.account import CURRENT_PRIVACY_POLICY_VERSION, ConsentUpdate, DeletionRequest
 from utils.account_data import (
     GRACE_DAYS,
     GRACE_PERIOD,
@@ -160,3 +160,80 @@ def run_deletion_job(x_job_token: Optional[str] = Header(None), db: Session = De
     if not x_job_token or not hmac.compare_digest(x_job_token, expected):
         return error_response(status.HTTP_403_FORBIDDEN, "Wrong job token.", "bad_job_token")
     return purge_due(db)
+def consent_dict(row: Any) -> Dict[str, Any]:
+    return {
+        "current_policy_version": CURRENT_PRIVACY_POLICY_VERSION,
+        "privacy_policy_version": row.privacy_policy_version if row is not None else None,
+        "terms_accepted_at": row.terms_accepted_at.isoformat() if row is not None and row.terms_accepted_at else None,
+        "privacy_accepted_at": row.privacy_accepted_at.isoformat() if row is not None and row.privacy_accepted_at else None,
+        "data_processing_agreed": bool(row.data_processing_agreed) if row is not None else False,
+        "product_updates_agreed": bool(row.product_updates_agreed) if row is not None else False,
+        "has_agreed": bool(row is not None and row.terms_accepted_at and row.privacy_accepted_at),
+        "updated_at": row.updated_at.isoformat() if row is not None and row.updated_at else None,
+    }
+
+
+def _save_consent(data: ConsentUpdate, request: Request, current_user: User, db: Session):
+    require_verified(current_user)
+    if child_mode_of(request) is not None:
+        return _child_mode()
+    user: Any = current_user
+    moment = now()
+    row: Any = db.query(UserConsent).filter(UserConsent.user_id == user.id).first()
+    if row is None:
+        row = UserConsent(
+            user_id=user.id,
+            privacy_policy_version=(data.privacy_policy_version or CURRENT_PRIVACY_POLICY_VERSION).strip(),
+            created_at=moment,
+            updated_at=moment,
+        )
+        db.add(row)
+    elif data.privacy_policy_version:
+        row.privacy_policy_version = data.privacy_policy_version.strip()
+
+    if data.terms_agreed is True:
+        row.terms_accepted_at = moment
+    if data.privacy_agreed is True:
+        row.privacy_accepted_at = moment
+        if data.data_processing_agreed is None:
+            row.data_processing_agreed = True
+    if data.data_processing_agreed is not None:
+        row.data_processing_agreed = bool(data.data_processing_agreed)
+    if data.product_updates_agreed is not None:
+        row.product_updates_agreed = bool(data.product_updates_agreed)
+    row.updated_at = moment
+    db.commit()
+    db.refresh(row)
+    return consent_dict(row)
+
+
+@router.get("/consent", response_model=None)
+def get_consent(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return the signed-in user's recorded privacy and terms consent."""
+    require_verified(current_user)
+    if child_mode_of(request) is not None:
+        return _child_mode()
+    row: Any = db.query(UserConsent).filter(UserConsent.user_id == current_user.id).first()
+    return consent_dict(row)
+
+
+@router.patch("/consent", response_model=None)
+def patch_consent(
+    data: ConsentUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Record or update the signed-in user's privacy and terms consent."""
+    return _save_consent(data, request, current_user, db)
+
+
+@router.put("/consent", response_model=None)
+def put_consent(
+    data: ConsentUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Alias for PATCH /api/account/consent."""
+    return _save_consent(data, request, current_user, db)

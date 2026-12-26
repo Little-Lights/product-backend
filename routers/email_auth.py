@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from db.models import Profile, RoleType, User, VerificationOTP, get_db
 from utils.invites import find_invitation_by_code, invitation_problem
-from utils.notify import notify_user, owner_user, safe_notify
+from utils.notify import announce_invite_accepted
 from schemas.email_auth import (
     EmailAuthError,
     EmailStartRequest,
@@ -290,22 +290,7 @@ def email_verify(
         "message": "Signed in",
     }
     if invitation is not None:
-        owner = owner_user(db, invitation.profile_id)
-        if owner is not None:
-            who = profile.name or user.email
-            safe_notify(
-                notify_user,
-                db,
-                owner.id,
-                category="guardian",
-                kind="invite_accepted",
-                title="Invite accepted",
-                body=f"{who} joined your family.",
-                href="/(tabs)/family",
-                child_id=invitation.child_id,
-                actor_id=user.id,
-                data={"invitation_id": invitation.id},
-            )
+        announce_invite_accepted(db, invitation, user, profile)
         body["joined"] = {
             "child_id": invitation.child_id,
             "profile_id": invitation.profile_id,

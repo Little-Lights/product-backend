@@ -11,7 +11,12 @@ from sqlalchemy.orm import Session
 
 from db.models import Child, Invitation, Notification, NotificationPrefs, Profile, PushToken, User
 from utils import push_notification
+from utils.care_events import utc_z
 from utils.email_sender import send_notification_email
+
+
+def utc_stamp(value):
+    return utc_z(value)
 
 CATEGORIES = ("guardian", "learning", "calendar", "care", "safety", "activity")
 PREF_FIELDS = ("push_enabled", "in_app_enabled", "email_enabled", *CATEGORIES)
@@ -54,7 +59,7 @@ def notification_dict(row: Any) -> Dict[str, Any]:
         "href": row.href,
         "data": row.data or {},
         "read": row.read_at is not None,
-        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "created_at": utc_stamp(row.created_at),
     }
 
 
@@ -70,6 +75,46 @@ def owner_user(db: Session, profile_id: int) -> Optional[Any]:
     if profile is None:
         return None
     return db.query(User).filter(User.id == profile.user_id, User.is_active == True).first()  # noqa: E712
+
+
+def announce_invite_accepted(db: Session, invitation: Any, user: Any, profile: Any) -> None:
+    """Tell the owner who joined. Wait for a real name when signup has not saved one yet."""
+    owner = owner_user(db, invitation.profile_id)
+    if owner is None:
+        return
+    who = ((getattr(profile, "name", None) or "").strip() if profile is not None else "")
+    existing: Any = (
+        db.query(Notification)
+        .filter(
+            Notification.user_id == owner.id,
+            Notification.kind == "invite_accepted",
+            Notification.actor_id == user.id,
+        )
+        .order_by(Notification.id.desc())
+        .first()
+    )
+    if existing is not None:
+        if who:
+            next_body = f"{who} joined your family."
+            if existing.body != next_body:
+                existing.body = next_body
+                db.commit()
+        return
+    if not who:
+        return
+    safe_notify(
+        notify_user,
+        db,
+        owner.id,
+        category="guardian",
+        kind="invite_accepted",
+        title="Invite accepted",
+        body=f"{who} joined your family.",
+        href="/(tabs)/family",
+        child_id=invitation.child_id,
+        actor_id=user.id,
+        data={"invitation_id": invitation.id},
+    )
 
 
 def circle_users(db: Session, child: Any, skip_id: Optional[int] = None) -> List[Any]:

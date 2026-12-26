@@ -19,8 +19,10 @@ def actor_name(user: Any) -> str:
 def utc_z(value: Any) -> Optional[str]:
     if value is None:
         return None
+    # Naive values are local server time. Render runs in UTC; a Windows dev
+    # machine does not. Convert either way to an explicit UTC stamp.
     if getattr(value, "tzinfo", None) is None:
-        return value.isoformat() + "Z"
+        value = value.astimezone()
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 

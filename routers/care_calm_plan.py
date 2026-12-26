@@ -70,7 +70,7 @@ def pip_items(db: Session, child_id: int) -> List[Dict[str, Any]]:
 
 
 def _load_care(db: Session, user: Any, child_id: int) -> Union[Tuple[Any, str], JSONResponse]:
-    return require_care_child(db, user, child_id)
+    return require_care_child(db, user, child_id, permission="passport")
 
 
 def _editor(db: Session, user: Any, child_id: int) -> Union[Tuple[Any, str], JSONResponse]:
@@ -163,3 +163,4 @@ def update_calm_plan(
     if isinstance(saved, JSONResponse):
         return saved
     return calm_plan_payload(db, child.id, role)
+

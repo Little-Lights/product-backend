@@ -50,7 +50,7 @@ def note_dict(row: Any) -> Dict[str, Any]:
 
 
 def _care_notes_access(db: Session, user: Any, child_id: int) -> Union[Tuple[Any, str], JSONResponse]:
-    loaded = require_care_child(db, user, child_id)
+    loaded = require_care_child(db, user, child_id, permission="notes")
     if not isinstance(loaded, tuple):
         return loaded
     child, role = loaded
@@ -210,3 +210,4 @@ def delete_care_note(
     except Exception:
         return _save_failed(db)
     return {"detail": "Note deleted", "id": note_id}
+

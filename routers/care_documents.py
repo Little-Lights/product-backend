@@ -56,7 +56,7 @@ def document_dict(row: Any) -> Dict[str, Any]:
 
 
 def _parents_only(db: Session, user: Any, child_id: int) -> Union[Tuple[Any, str], JSONResponse]:
-    loaded = require_care_child(db, user, child_id)
+    loaded = require_care_child(db, user, child_id, permission="documents")
     if not isinstance(loaded, tuple):
         return loaded
     child, role = loaded
@@ -94,7 +94,7 @@ def list_documents(
     db: Session = Depends(get_db),
 ):
     require_verified(current_user)
-    loaded = _parents_only(db, current_user, child_id)
+    loaded = require_care_child(db, current_user, child_id, permission="documents")
     if not isinstance(loaded, tuple):
         return loaded
     child, _role = loaded
@@ -193,7 +193,7 @@ def get_document(
     db: Session = Depends(get_db),
 ):
     require_verified(current_user)
-    loaded = _parents_only(db, current_user, child_id)
+    loaded = require_care_child(db, current_user, child_id, permission="documents")
     if not isinstance(loaded, tuple):
         return loaded
     child, _role = loaded

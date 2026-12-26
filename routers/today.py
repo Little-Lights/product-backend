@@ -5,6 +5,9 @@ An item is on a date when its on_date is that date, or it has no on_date and the
 date's weekday is in its days. Paused items are left out. Marks live in
 occurrences (one per item per date; marking again changes it).
 
+Scheduled lessons are included as LESSON rows. Their ids are negative schedule
+ids so they never collide with day_items.
+
 Child mode may read the active child's day and mark one of its items DONE
 (no notes, no skipping). Everything else here is for grown-ups.
 """
@@ -17,7 +20,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from db.models import Child, CoinLedger, CoinRequest, DayItem, Note, Occurrence, Routine, User, get_db
+from db.models import Child, CoinLedger, CoinRequest, DayItem, Note, Occurrence, Routine, ScheduleSkillChild, User, get_db
 from routers.child import access_level, require_verified
 from routers.coins import child_mode_of, pending_for_day
 from routers.notes import MANAGERS, note_dict
@@ -27,7 +30,14 @@ from schemas.routine import DAYS
 from utils.auth import get_current_user
 from utils.coins import iso, jar_dict, prefs_for
 from utils.errors import error_response, rate_limited_response
+from utils.member_permissions import member_has_permission
 from utils.rate_limit import hit
+
+LEARNING_TIMES = {
+    "MORNING": "08:00",
+    "AFTER_DINNER": "18:00",
+    "BEDTIME": "20:00",
+}
 
 router = APIRouter(prefix="/api/routine")
 
@@ -51,7 +61,12 @@ def occurrence_dict(row: Any) -> Dict[str, Any]:
 
 def _child_and_access(db: Session, user: Any, child_id: int) -> tuple:
     child: Any = db.query(Child).filter(Child.id == child_id).first()
-    return child, (access_level(db, user, child) if child is not None else None)
+    if child is None:
+        return None, None
+    access = access_level(db, user, child)
+    if access is None or not member_has_permission(db, user, child, "day"):
+        return child, None
+    return child, access
 
 
 def _today(tz: Optional[str]) -> Optional[date]:
@@ -71,22 +86,67 @@ def on_day(item: Any, day: date) -> bool:
 
 def _plan(db: Session, child_id: int, start: date, days: int) -> tuple:
     items: Any = db.query(DayItem).filter(DayItem.child_id == child_id).all()
+    lessons: Any = db.query(ScheduleSkillChild).filter(ScheduleSkillChild.child_id == child_id).all()
     window: Any = [
         Occurrence.child_id == child_id, Occurrence.on_date >= start, Occurrence.on_date < start + timedelta(days=days)
     ]
     marks: Any = db.query(Occurrence).filter(*window).all()
-    return items, marks
+    return items, marks, lessons
 
 
-def _day_body(items: List[Any], marks: List[Any], day: date) -> Dict[str, Any]:
-    shown = sorted((item for item in items if on_day(item, day)), key=lambda item: (item.time_local, item.id))
-    ids = {item.id for item in shown}
+def _lesson_on_day(item: Any, day: date) -> bool:
+    days = item.days or []
+    if not days:
+        return True
+    return DAYS[day.weekday()] in days
+
+
+def _lesson_dict(item: Any, child_id: int, tz: Optional[str]) -> Dict[str, Any]:
+    slot = item.time_of_day.name if item.time_of_day is not None else "MORNING"
+    title = item.skill.title if item.skill is not None and item.skill.title else "Lesson"
+    return {
+        "id": -int(item.id),
+        "child_id": child_id,
+        "kind": "LESSON",
+        "title": title,
+        "icon": "play",
+        "detail": None,
+        "routine_id": None,
+        "skill_id": item.skill_id,
+        "days": item.days or [],
+        "on_date": None,
+        "time_local": LEARNING_TIMES.get(slot, "08:00"),
+        "timezone": tz or "UTC",
+        "remind": True,
+        "remind_before_min": None,
+        "location": None,
+        "with_name": None,
+        "notes": None,
+        "who": [],
+        "paused": False,
+    }
+
+
+def _day_body(
+    items: List[Any],
+    marks: List[Any],
+    day: date,
+    lessons: Optional[List[Any]] = None,
+    child_id: int = 0,
+    tz: Optional[str] = None,
+) -> Dict[str, Any]:
+    shown_items = [day_item_dict(item) for item in items if on_day(item, day)]
+    shown_lessons = [
+        _lesson_dict(item, child_id, tz) for item in (lessons or []) if _lesson_on_day(item, day)
+    ]
+    shown = sorted(shown_items + shown_lessons, key=lambda item: (item["time_local"], item["id"]))
+    ids = {item["id"] for item in shown}
     day_marks = [mark for mark in marks if mark.on_date == day and mark.day_item_id in ids]
     done_ids = {mark.day_item_id for mark in day_marks}
-    up_next = next((item.id for item in shown if item.id not in done_ids), None)
+    up_next = next((item["id"] for item in shown if item["id"] not in done_ids), None)
     return {
         "date": day.isoformat(),
-        "items": [day_item_dict(item) for item in shown],
+        "items": shown,
         "occurrences": [occurrence_dict(mark) for mark in sorted(day_marks, key=lambda mark: mark.id)],
         "up_next_id": up_next,
     }
@@ -114,8 +174,8 @@ def get_day(
     day = on or _today(tz)
     if day is None:
         return _bad_tz()
-    items, marks = _plan(db, child.id, day, 1)
-    body = _day_body(items, marks, day)
+    items, marks, lessons = _plan(db, child.id, day, 1)
+    body = _day_body(items, marks, day, lessons, child.id, tz)
     prefs = prefs_for(db, child.id)
     db.commit()
     body["child_id"] = child.id
@@ -142,8 +202,8 @@ def get_week(
         if today is None:
             return _bad_tz()
         start = today - timedelta(days=today.weekday())
-    items, marks = _plan(db, child.id, start, 7)
-    days = [_day_body(items, marks, start + timedelta(days=offset)) for offset in range(7)]
+    items, marks, lessons = _plan(db, child.id, start, 7)
+    days = [_day_body(items, marks, start + timedelta(days=offset), lessons, child.id, tz) for offset in range(7)]
     return {"child_id": child.id, "start": start.isoformat(), "days": days, "empty": not any(d["items"] for d in days)}
 
 

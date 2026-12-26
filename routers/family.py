@@ -36,6 +36,13 @@ from utils.invites import (
     mask_email,
     new_invite_code,
 )
+from utils.member_permissions import (
+    compute_permission_overrides,
+    effective_permissions,
+    has_custom_permissions,
+    owner_permissions,
+)
+from utils.care_events import utc_z
 from utils.notify import notify_user, owner_user, safe_notify, user_by_email
 
 router = APIRouter(prefix="/api/child")
@@ -47,7 +54,7 @@ REQUEST_PARENT_LIMIT = (10, 24 * 60 * 60)
 
 
 def _iso(value: Any) -> Optional[str]:
-    return value.isoformat() if value else None
+    return utc_z(value)
 
 
 def _owner_dict(owner: Any) -> Dict[str, Any]:
@@ -64,6 +71,8 @@ def _owner_dict(owner: Any) -> Dict[str, Any]:
         "avatar_url": get_file_url(owner.avatar_url),
         "avatar_art_id": owner.avatar_art_id,
         "joined_at": None,
+        "permissions": owner_permissions(),
+        "has_custom_permissions": False,
     }
 
 
@@ -83,6 +92,8 @@ def _member_dict(db: Session, invite: Any) -> Dict[str, Any]:
         "avatar_url": get_file_url(profile.avatar_url) if profile else None,
         "avatar_art_id": profile.avatar_art_id if profile else None,
         "joined_at": _iso(invite.accepted_at),
+        "permissions": effective_permissions(invite),
+        "has_custom_permissions": has_custom_permissions(invite),
     }
 
 
@@ -207,18 +218,23 @@ def update_member(
     invite = _managed_member(db, current_user, member_id)
     if invite is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Member not found", "member_not_found")
-    if data.role is None and data.label is None:
+    if data.role is None and data.label is None and data.permissions is None and not data.reset_permissions:
         return error_response(status.HTTP_400_BAD_REQUEST, "Nothing to change", "nothing_to_change")
     if data.role is not None:
         invite.role = data.role
     if data.label is not None:
         invite.label = data.label
+    if data.reset_permissions:
+        invite.permissions = None
+    elif data.permissions is not None:
+        invite.permissions = compute_permission_overrides(invite.role, invite.permissions, data.permissions)
     failed = _commit(db)
     if failed:
         return failed
     db.refresh(invite)
     member = user_by_email(db, invite.email)
-    if member is not None and data.role is not None:
+    access_changed = data.role is not None or data.permissions is not None or data.reset_permissions
+    if member is not None and access_changed:
         safe_notify(
             notify_user,
             db,

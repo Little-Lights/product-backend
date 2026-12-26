@@ -15,6 +15,7 @@ from sqlalchemy import Table, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from db.models import (
+    UserConsent,
     Base,
     CareDocument,
     CareJourneyMoment,
@@ -246,6 +247,7 @@ def export_family(db: Session, user: Any, profile: Any) -> Dict[str, Any]:
         member_rows.append(entry)
     has_pin = db.query(ChildModePin.id).filter(ChildModePin.profile_id == profile.id).first() is not None
     owner: Any = db.query(User).filter(User.id == profile.user_id).first()
+    consent_row: Any = db.query(UserConsent).filter(UserConsent.user_id == user.id).first()
     return {
         "format": "little-lights-export",
         "version": 1,
@@ -262,6 +264,7 @@ def export_family(db: Session, user: Any, profile: Any) -> Dict[str, Any]:
             "name": user.profile.name if user.profile is not None else None,
             "created_at": _value("created_at", user.created_at),
             "email_verified": bool(user.is_verified),
+            "consent": row_dict(consent_row, drop=("id", "user_id")) if consent_row is not None else None,
         },
         "children": children,
         "members": member_rows,

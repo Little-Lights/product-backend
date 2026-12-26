@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request, HTTPException, status, UploadFile, File, Form
 from db.models import get_db, User, Profile, VerificationOTP, Invitation, RoleType
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from schemas.users import (
     UserCreateModel,
     LoginModel,
@@ -16,6 +16,7 @@ from schemas.users import (
 from fastapi.responses import JSONResponse
 from db.models import pwd_context
 from utils.auth import get_current_user, create_session, end_session
+from utils.notify import announce_invite_accepted
 from utils.file_handler import save_image, delete_file, get_file_url
 from utils.email_sender import generate_otp, send_verification_email, send_password_reset_email
 from datetime import datetime, timedelta
@@ -277,6 +278,17 @@ async def update_profile(
     try:
         db.commit()
         db.refresh(profile)
+        if name is not None and (profile.name or "").strip():
+            accepted = (
+                db.query(Invitation)
+                .filter(
+                    func.lower(Invitation.email) == (current_user.email or "").strip().lower(),
+                    Invitation.is_accepted == True,  # noqa: E712
+                )
+                .all()
+            )
+            for invitation in accepted:
+                announce_invite_accepted(db, invitation, current_user, profile)
         if old_avatar and avatar_file and old_avatar != "media/images/default.jpeg":
             delete_file(old_avatar)
         return {

@@ -20,6 +20,7 @@ from routers.child import access_level, require_verified
 from utils.auth import get_current_user
 from utils.coins import iso
 from utils.errors import error_response, rate_limited_response
+from utils.member_permissions import member_has_permission
 from utils.file_handler import delete_file, get_file_url, save_attachment
 from utils.notify import notify_circle, safe_notify
 from utils.rate_limit import hit
@@ -82,7 +83,12 @@ def cheer_dict(db: Session, row: Any) -> Dict[str, Any]:
 
 def _access(db: Session, user: Any, child_id: int) -> tuple:
     child: Any = db.query(Child).filter(Child.id == child_id).first()
-    return child, (access_level(db, user, child) if child is not None else None)
+    if child is None:
+        return None, None
+    access = access_level(db, user, child)
+    if access is None or not member_has_permission(db, user, child, "wins"):
+        return child, None
+    return child, access
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=None)

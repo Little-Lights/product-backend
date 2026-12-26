@@ -19,11 +19,16 @@ app= FastAPI()
 
 # Added before SessionMiddleware so it runs inside it and can read the session.
 app.add_middleware(ChildModeGuard)
+# Render serves HTTPS. The web app is often on another origin, so the session
+# cookie must be SameSite=None; Secure there. Local HTTP keeps Lax.
+_session_https = bool(os.getenv("RENDER") or os.getenv("SESSION_HTTPS"))
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
     session_cookie="session_cookie",
-    max_age=1800000000000  # 30 minutes in seconds
+    max_age=1800000000000,  # 30 minutes in seconds
+    same_site="none" if _session_https else "lax",
+    https_only=_session_https,
 )
 
 # CORS middleware configuration
@@ -71,6 +76,10 @@ _pref_columns = {column["name"] for column in inspect(engine).get_columns("notif
 if _pref_columns and "email_enabled" not in _pref_columns:
     with engine.begin() as connection:
         connection.execute(text("ALTER TABLE notification_prefs ADD COLUMN email_enabled BOOLEAN NOT NULL DEFAULT TRUE"))
+_invite_columns = {column["name"] for column in inspect(engine).get_columns("invitations")} if "invitations" in inspect(engine).get_table_names() else set()
+if _invite_columns and "permissions" not in _invite_columns:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE invitations ADD COLUMN permissions JSON"))
 ##### ROUTERS #####
 from routers import (
     account,

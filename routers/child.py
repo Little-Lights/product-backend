@@ -4,7 +4,7 @@ from sqlalchemy import func, or_
 from datetime import datetime
 import json
 
-from db.models import get_db, User, Child, Invitation, RoleType, GenderType
+from db.models import get_db, User, Child, Invitation, Profile, RoleType, GenderType
 from schemas.child import ChildCreate, InvitationCreate, InvitationAccept
 from utils.auth import get_current_user
 from utils.file_handler import save_image, delete_file, get_file_url
@@ -19,7 +19,8 @@ from utils.invites import (
     invitation_state,
     new_invite_code,
 )
-from utils.notify import notify_user, owner_user, safe_notify, user_by_email
+from utils.care_events import utc_z
+from utils.notify import announce_invite_accepted, notify_user, owner_user, safe_notify, user_by_email
 from fastapi.responses import JSONResponse
 
 router = APIRouter(prefix="/api/child")
@@ -109,13 +110,13 @@ def invitation_dict(invitation: Invitation):
         "email": invitation.email,
         "role": invitation.role.name if invitation.role else None,
         "is_accepted": invitation.is_accepted,
-        "created_at": invitation.created_at.isoformat() if invitation.created_at else None,
+        "created_at": utc_z(invitation.created_at),
         "code": code,
         "label": invitation.label,
         "state": invitation_state(invitation),
-        "expires_at": invitation.expires_at.isoformat() if invitation.expires_at else None,
-        "revoked_at": invitation.revoked_at.isoformat() if invitation.revoked_at else None,
-        "accepted_at": invitation.accepted_at.isoformat() if invitation.accepted_at else None,
+        "expires_at": utc_z(invitation.expires_at),
+        "revoked_at": utc_z(invitation.revoked_at),
+        "accepted_at": utc_z(invitation.accepted_at),
         "link": invite_link(code) if code else None,
     }
 
@@ -134,6 +135,8 @@ def create_child(
         birth_date=data.birth_date,
         categories=[category.value for category in data.categories] if data.categories else [],
         personalization_questions=data.personalization_questions,
+        pronouns=(data.pronouns.strip() or None) if data.pronouns else None,
+        calls_you=(data.calls_you.strip() or None) if data.calls_you else None,
     )
     db.add(child)
     try:
@@ -293,6 +296,7 @@ def create_invitation(
         code,
         current_user.profile.name or current_user.email,
         child.name if child else None,
+        data.role,
     )
     invitee = user_by_email(db, data.email)
     if invitee is not None:
@@ -345,22 +349,8 @@ def accept_invitation(
     try:
         db.commit()
         db.refresh(invitation)
-        owner = owner_user(db, invitation.profile_id)
-        if owner is not None:
-            who = current_user.profile.name or current_user.email
-            safe_notify(
-                notify_user,
-                db,
-                owner.id,
-                category="guardian",
-                kind="invite_accepted",
-                title="Invite accepted",
-                body=f"{who} joined your family.",
-                href="/(tabs)/family",
-                child_id=invitation.child_id,
-                actor_id=current_user.id,
-                data={"invitation_id": invitation.id},
-            )
+        profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+        announce_invite_accepted(db, invitation, current_user, profile)
         body = invitation_dict(invitation)
         body["child_id"] = invitation.child_id
         body["role"] = invitation.role.name if invitation.role else None

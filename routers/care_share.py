@@ -42,6 +42,7 @@ from schemas.care_share import SECTION_KEYS, ShareCreate, ShareUpdate
 from utils import rate_limit
 from utils.auth import get_current_user
 from utils.care_access import can_edit_care, require_care_child, require_care_editor
+from utils.member_permissions import member_has_permission
 from utils.care_events import log_care_event
 from utils.errors import error_response, rate_limited_response
 from utils.notify import notify_circle, safe_notify
@@ -526,48 +527,56 @@ def search_care(
     if not needle:
         return {"child_id": child.id, "q": q or "", "results": results}
 
-    ensure_lighthouse_from_profile(db, child)
-    light: Any = db.query(CareLighthouse).filter(CareLighthouse.child_id == child.id).first()
-    if light is not None:
-        if _match(needle, light.bio, light.things_loved, light.sensory_and_comfort, light.talk_guidance, light.gp_name):
-            results.append(_hit("lighthouse", light.id, "Lighthouse", light.bio or ""))
-        if _match(needle, light.daily_care_and_aids, light.communication, light.phrases):
-            results.append(_hit("lighthouse", light.id, "Lighthouse details", light.talk_guidance or ""))
-    for row in db.query(CareAllergy).filter(CareAllergy.child_id == child.id).all():
-        if _match(needle, row.name, row.severity, row.note):
-            results.append(_hit("allergy", row.id, row.name, row.note or ""))
-    for row in db.query(CareEmergencyStep).filter(CareEmergencyStep.child_id == child.id).all():
-        if _match(needle, row.text):
-            results.append(_hit("emergency_step", row.id, "Emergency step", row.text or ""))
-    for row in db.query(CareEmergencyContact).filter(CareEmergencyContact.child_id == child.id).all():
-        if _match(needle, row.name, row.role, row.phone):
-            results.append(_hit("emergency_contact", row.id, row.name, row.phone or ""))
-    for row in db.query(CareSafeFood).filter(CareSafeFood.child_id == child.id).all():
-        if _match(needle, row.name, row.note):
-            results.append(_hit("safe_food", row.id, row.name, row.note or ""))
-    for row in db.query(CareMealtimeTip).filter(CareMealtimeTip.child_id == child.id).all():
-        if _match(needle, row.text):
-            results.append(_hit("mealtime_tip", row.id, "Mealtime tip", row.text or ""))
-    for row in db.query(CareMedicine).filter(CareMedicine.child_id == child.id).all():
-        if _match(needle, row.name, row.dose, row.prescribed_by, row.scheduled_time):
-            results.append(_hit("medicine", row.id, row.name, row.dose or ""))
-    calm: Any = db.query(CareCalmPlan).filter(CareCalmPlan.child_id == child.id).first()
-    if calm is not None and _match(needle, calm.signs, calm.what_helps, calm.try_saying, calm.please_dont):
-        results.append(_hit("calm_plan", calm.id, "Calm plan", calm.please_dont or ""))
-    for row in db.query(CareJourneyMoment).filter(CareJourneyMoment.child_id == child.id).all():
-        if _match(needle, row.title, row.body, row.tag):
-            results.append(_hit("journey", row.id, row.title, row.body or ""))
-    if can_edit_care(role):
+    can_passport = member_has_permission(db, current_user, child, "passport")
+    can_wins = member_has_permission(db, current_user, child, "wins")
+    can_documents = member_has_permission(db, current_user, child, "documents")
+    can_notes = member_has_permission(db, current_user, child, "notes")
+
+    if can_passport:
+        ensure_lighthouse_from_profile(db, child)
+        light: Any = db.query(CareLighthouse).filter(CareLighthouse.child_id == child.id).first()
+        if light is not None:
+            if _match(needle, light.bio, light.things_loved, light.sensory_and_comfort, light.talk_guidance, light.gp_name):
+                results.append(_hit("lighthouse", light.id, "Lighthouse", light.bio or ""))
+            if _match(needle, light.daily_care_and_aids, light.communication, light.phrases):
+                results.append(_hit("lighthouse", light.id, "Lighthouse details", light.talk_guidance or ""))
+        for row in db.query(CareAllergy).filter(CareAllergy.child_id == child.id).all():
+            if _match(needle, row.name, row.severity, row.note):
+                results.append(_hit("allergy", row.id, row.name, row.note or ""))
+        for row in db.query(CareEmergencyStep).filter(CareEmergencyStep.child_id == child.id).all():
+            if _match(needle, row.text):
+                results.append(_hit("emergency_step", row.id, "Emergency step", row.text or ""))
+        for row in db.query(CareEmergencyContact).filter(CareEmergencyContact.child_id == child.id).all():
+            if _match(needle, row.name, row.role, row.phone):
+                results.append(_hit("emergency_contact", row.id, row.name, row.phone or ""))
+        for row in db.query(CareSafeFood).filter(CareSafeFood.child_id == child.id).all():
+            if _match(needle, row.name, row.note):
+                results.append(_hit("safe_food", row.id, row.name, row.note or ""))
+        for row in db.query(CareMealtimeTip).filter(CareMealtimeTip.child_id == child.id).all():
+            if _match(needle, row.text):
+                results.append(_hit("mealtime_tip", row.id, "Mealtime tip", row.text or ""))
+        for row in db.query(CareMedicine).filter(CareMedicine.child_id == child.id).all():
+            if _match(needle, row.name, row.dose, row.prescribed_by, row.scheduled_time):
+                results.append(_hit("medicine", row.id, row.name, row.dose or ""))
+        calm: Any = db.query(CareCalmPlan).filter(CareCalmPlan.child_id == child.id).first()
+        if calm is not None and _match(needle, calm.signs, calm.what_helps, calm.try_saying, calm.please_dont):
+            results.append(_hit("calm_plan", calm.id, "Calm plan", calm.please_dont or ""))
+    if can_wins:
+        for row in db.query(CareJourneyMoment).filter(CareJourneyMoment.child_id == child.id).all():
+            if _match(needle, row.title, row.body, row.tag):
+                results.append(_hit("journey", row.id, row.title, row.body or ""))
+    if can_documents:
         for row in db.query(CareDocument).filter(CareDocument.child_id == child.id).all():
             if _match(needle, row.title, row.category, row.source):
                 results.append(_hit("document", row.id, row.title, row.source or ""))
-        notes = db.query(CareNote).filter(CareNote.child_id == child.id).all()
-    elif role == "therapist":
-        notes = db.query(CareNote).filter(
-            CareNote.child_id == child.id, CareNote.visibility == "parents_therapist"
-        ).all()
-    else:
-        notes = []
+    notes: List[Any] = []
+    if can_notes:
+        if can_edit_care(role):
+            notes = db.query(CareNote).filter(CareNote.child_id == child.id).all()
+        elif role == "therapist":
+            notes = db.query(CareNote).filter(
+                CareNote.child_id == child.id, CareNote.visibility == "parents_therapist"
+            ).all()
     for row in notes:
         if _match(needle, row.title, row.body, row.tag):
             results.append(_hit("note", row.id, row.title, row.body or ""))

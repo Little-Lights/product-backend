@@ -23,6 +23,7 @@ from utils.auth import get_current_user
 from utils.errors import error_response
 from utils.file_handler import delete_file, get_file_url
 from utils.image_upload import PhotoError, store_photo
+from utils.member_permissions import require_member_permission
 
 router = APIRouter(prefix="/api/routine")
 
@@ -155,6 +156,9 @@ def create_day_item(
     if child is None:
         return _not_found("Child", "child_not_found")
     require_editor(db, current_user, child)
+    denied = require_member_permission(db, current_user, child, "day")
+    if denied is not None:
+        return denied
     values = data.model_dump()
     problem = _check_item(db, child, values)
     if problem:
@@ -183,6 +187,9 @@ def list_day_items(
     if child is None:
         return _not_found("Child", "child_not_found")
     require_access(db, current_user, child)
+    denied = require_member_permission(db, current_user, child, "day")
+    if denied is not None:
+        return denied
     if kind is not None and kind not in ("ROUTINE", "REMINDER", "APPOINTMENT"):
         return error_response(status.HTTP_400_BAD_REQUEST, "kind must be ROUTINE, REMINDER or APPOINTMENT", "bad_kind")
     query = db.query(DayItem).filter(DayItem.child_id == child.id)
@@ -202,6 +209,9 @@ def _load_item(db: Session, user: Any, item_id: int, edit: bool) -> Any:
         require_editor(db, user, child)
     else:
         require_access(db, user, child)
+    denied = require_member_permission(db, user, child, "day")
+    if denied is not None:
+        return denied
     return item
 
 
@@ -209,6 +219,8 @@ def _load_item(db: Session, user: Any, item_id: int, edit: bool) -> Any:
 def get_day_item(item_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     item = _load_item(db, current_user, item_id, edit=False)
+    if isinstance(item, JSONResponse):
+        return item
     return day_item_dict(item) if item else _not_found("Day item", "day_item_not_found")
 
 
@@ -222,6 +234,8 @@ def update_day_item(
     """Change any part of it, or pause it (paused items stay but never remind)."""
     require_verified(current_user)
     item = _load_item(db, current_user, item_id, edit=True)
+    if isinstance(item, JSONResponse):
+        return item
     if item is None:
         return _not_found("Day item", "day_item_not_found")
     changes = data.model_dump(exclude_unset=True)
@@ -249,6 +263,8 @@ def update_day_item(
 def delete_day_item(item_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     item = _load_item(db, current_user, item_id, edit=True)
+    if isinstance(item, JSONResponse):
+        return item
     if item is None:
         return _not_found("Day item", "day_item_not_found")
     db.delete(item)
@@ -264,7 +280,11 @@ def _load_step(db: Session, user: Any, step_id: int) -> Any:
     if step is None:
         return None
     routine: Any = db.query(Routine).filter(Routine.id == step.routine_id).first()
-    require_editor(db, user, _child(db, routine.child_id))
+    child = _child(db, routine.child_id)
+    require_editor(db, user, child)
+    denied = require_member_permission(db, user, child, "day")
+    if denied is not None:
+        return denied
     return step
 
 
@@ -278,6 +298,8 @@ async def upload_step_photo(
     """A real photo for one step (JPEG, PNG or WebP, up to 8 MB; EXIF removed). Returns the step."""
     require_verified(current_user)
     step = _load_step(db, current_user, step_id)
+    if isinstance(step, JSONResponse):
+        return step
     if step is None:
         return _not_found("Step", "step_not_found")
     try:
@@ -297,6 +319,8 @@ async def upload_step_photo(
 def remove_step_photo(step_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     step = _load_step(db, current_user, step_id)
+    if isinstance(step, JSONResponse):
+        return step
     if step is None:
         return _not_found("Step", "step_not_found")
     old = step.photo_url
@@ -323,6 +347,9 @@ def create_routine(
     if child is None:
         return _not_found("Child", "child_not_found")
     require_editor(db, current_user, child)
+    denied = require_member_permission(db, current_user, child, "day")
+    if denied is not None:
+        return denied
     if any(step.id is not None for step in data.steps):
         return error_response(status.HTTP_400_BAD_REQUEST, "New steps cannot have an id.", "bad_step_id")
     routine: Any = Routine(
@@ -350,6 +377,9 @@ def list_routines(child_id: int, current_user: User = Depends(get_current_user),
     if child is None:
         return _not_found("Child", "child_not_found")
     require_access(db, current_user, child)
+    denied = require_member_permission(db, current_user, child, "day")
+    if denied is not None:
+        return denied
     routines: Any = db.query(Routine).filter(Routine.child_id == child.id).order_by(Routine.id).all()
     return {"child_id": child.id, "routines": [routine_dict(routine) for routine in routines]}
 
@@ -363,6 +393,9 @@ def _load_routine(db: Session, user: Any, routine_id: int, edit: bool) -> Any:
         require_editor(db, user, child)
     else:
         require_access(db, user, child)
+    denied = require_member_permission(db, user, child, "day")
+    if denied is not None:
+        return denied
     return routine
 
 
@@ -370,6 +403,8 @@ def _load_routine(db: Session, user: Any, routine_id: int, edit: bool) -> Any:
 def get_routine(routine_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     require_verified(current_user)
     routine = _load_routine(db, current_user, routine_id, edit=False)
+    if isinstance(routine, JSONResponse):
+        return routine
     return routine_dict(routine) if routine else _not_found("Routine", "routine_not_found")
 
 
@@ -382,6 +417,8 @@ def update_routine(
 ):
     require_verified(current_user)
     routine = _load_routine(db, current_user, routine_id, edit=True)
+    if isinstance(routine, JSONResponse):
+        return routine
     if routine is None:
         return _not_found("Routine", "routine_not_found")
     changes = data.model_dump(exclude_unset=True)
@@ -407,6 +444,8 @@ def replace_steps(
     """Send the full step list in order. Steps sent with their id keep their photo."""
     require_verified(current_user)
     routine = _load_routine(db, current_user, routine_id, edit=True)
+    if isinstance(routine, JSONResponse):
+        return routine
     if routine is None:
         return _not_found("Routine", "routine_not_found")
     problem = _set_steps(db, routine, data.steps)
@@ -424,6 +463,8 @@ def delete_routine(routine_id: int, current_user: User = Depends(get_current_use
     """Deletes the routine, its steps (and step photos) and the day items that use it."""
     require_verified(current_user)
     routine = _load_routine(db, current_user, routine_id, edit=True)
+    if isinstance(routine, JSONResponse):
+        return routine
     if routine is None:
         return _not_found("Routine", "routine_not_found")
     photos = [step.photo_url for step in routine.steps if step.photo_url]

@@ -54,9 +54,20 @@ def error_response(
 
 
 def rate_limited_response(retry_after: int) -> JSONResponse:
+    if retry_after >= 90:
+        minutes = max(1, (retry_after + 59) // 60)
+        detail = (
+            "Too many tries. Please wait a minute and try again."
+            if minutes == 1
+            else f"Too many tries. Please wait {minutes} minutes and try again."
+        )
+    elif retry_after > 0:
+        detail = f"Too many tries. Please wait {retry_after} seconds and try again."
+    else:
+        detail = RATE_LIMITED_DETAIL
     return error_response(
         429,
-        RATE_LIMITED_DETAIL,
+        detail,
         RATE_LIMITED,
         headers={"Retry-After": str(retry_after)},
         retry_after_seconds=retry_after,

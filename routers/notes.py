@@ -16,6 +16,7 @@ from routers.child import access_level, require_verified
 from schemas.notes import NoteCreate, NoteUpdate
 from utils.auth import get_current_user
 from utils.errors import error_response
+from utils.member_permissions import member_has_permission, require_member_permission
 from utils.file_handler import delete_file, get_file_url
 from utils.image_upload import PhotoError, store_photo
 
@@ -61,6 +62,10 @@ def _child_access(db: Session, user: Any, child_id: int) -> tuple:
     return child, access
 
 
+def _perm_for_kind(kind: Optional[str]) -> str:
+    return "wins" if (kind or "").lower() == "win" else "notes"
+
+
 def _can_see(note: Any, user: Any, access: Optional[str]) -> bool:
     return access is not None and (access in MANAGERS or note.visible_to_family or note.author_id == user.id)
 
@@ -83,7 +88,9 @@ def _load(db: Session, user: Any, note_id: int, change: bool = False) -> Any:
     note: Any = db.query(Note).filter(Note.id == note_id).first()
     if note is None:
         return None
-    _, access = _child_access(db, user, note.child_id)
+    child, access = _child_access(db, user, note.child_id)
+    if child is None or not member_has_permission(db, user, child, _perm_for_kind(note.kind)):
+        return None
     allowed = _can_change(note, user, access) if change else _can_see(note, user, access)
     if not allowed:
         # Seeing it but not owning it is 403; not seeing it at all is 404.
@@ -113,6 +120,9 @@ def create_note(
     child, access = _child_access(db, user, data.child_id)
     if child is None or access is None:
         return error_response(status.HTTP_404_NOT_FOUND, "Child not found", "child_not_found")
+    denied = require_member_permission(db, user, child, _perm_for_kind(data.kind))
+    if denied is not None:
+        return denied
     problem = _check_links(db, child.id, data.skill_id, data.day_item_id)
     if problem:
         return problem
@@ -142,7 +152,19 @@ def list_notes(
         return error_response(status.HTTP_400_BAD_REQUEST, "kind must be note or win", "bad_kind")
     query = db.query(Note).filter(Note.child_id == child.id)
     if kind:
+        denied = require_member_permission(db, user, child, _perm_for_kind(kind))
+        if denied is not None:
+            return denied
         query = query.filter(Note.kind == kind)
+    else:
+        can_notes = member_has_permission(db, user, child, "notes")
+        can_wins = member_has_permission(db, user, child, "wins")
+        if not can_notes and not can_wins:
+            return error_response(status.HTTP_403_FORBIDDEN, "You do not have access to this section for this child.", "permission_denied")
+        if not can_notes:
+            query = query.filter(Note.kind == "win")
+        elif not can_wins:
+            query = query.filter(Note.kind == "note")
     if skill_id is not None:
         query = query.filter(Note.skill_id == skill_id)
     notes: Any = query.order_by(Note.created_at.desc(), Note.id.desc()).all()

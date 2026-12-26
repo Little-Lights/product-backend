@@ -58,6 +58,7 @@ class User(Base):
     profile= relationship("Profile", uselist=False, back_populates="user", cascade="all, delete-orphan")
     user_feedbacks= relationship("Feedback", back_populates="user", cascade="all, delete-orphan")
     scheduled_skills= relationship("ScheduleSkillChild", back_populates="user", cascade="all, delete-orphan")
+    consent = relationship("UserConsent", uselist=False, back_populates="user", cascade="all, delete-orphan")
 
 
     def verify_password(self, plain_password):
@@ -130,6 +131,7 @@ class Invitation(Base):
     revoked_at= Column(DateTime, nullable=True)
     accepted_at= Column(DateTime, nullable=True)
     label= Column(String(80), nullable=True)
+    permissions= Column(JSON, nullable=True)
 
     profile= relationship("Profile", back_populates="invitations")
     child= relationship("Child", back_populates="invitations")
@@ -1069,5 +1071,20 @@ class NotificationSend(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     due_at_utc = Column(DateTime, nullable=False)
     sent_at = Column(DateTime, nullable=False, default=_now)
+class UserConsent(Base):
+    __tablename__ = "user_consents"
 
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    privacy_policy_version = Column(String(40), nullable=False, default="2026-12")
+    terms_accepted_at = Column(DateTime, nullable=True)
+    privacy_accepted_at = Column(DateTime, nullable=True)
+    data_processing_agreed = Column(Boolean, nullable=False, default=False)
+    product_updates_agreed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+    user = relationship("User", back_populates="consent")
+
+    def __repr__(self):
+        return f"UserConsent(user_id={self.user_id}, version={self.privacy_policy_version})"
