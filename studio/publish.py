@@ -3,6 +3,7 @@ from pathlib import Path
 from db.models import Category, Game, GameOption, GameQuestion, GameType, SessionLocal, Skill, Step
 from studio.engine import ROOT, _lesson_complete, _read, _write, update_lesson
 from studio.lesson import normalize_lesson
+from utils.age_ranges import ages_from_key, range_for_key
 from utils.s3_handler import R2_ENABLED, upload_local_file_to_s3
 
 
@@ -53,6 +54,10 @@ def approve(job_id: str, category_id: int, lesson_payload: dict = None) -> dict:
         category = db.query(Category).filter(Category.id == category_id).first()
         if category is None:
             raise RuntimeError("Pick an existing category")
+        chosen = range_for_key(lesson.get("age_range"))
+        if chosen is None:
+            raise RuntimeError("Pick an age range")
+        age_min, age_max = ages_from_key(chosen["key"])
         skill = Skill(
             category_id=category.id,
             title=lesson["title"],
@@ -61,6 +66,8 @@ def approve(job_id: str, category_id: int, lesson_payload: dict = None) -> dict:
             video_url=video_url,
             categories=[],
             category_ids=[category.id],
+            age_min=age_min,
+            age_max=age_max,
         )
         db.add(skill)
         db.flush()

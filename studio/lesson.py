@@ -4,6 +4,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from utils.age_ranges import normalize_age_fields, range_for_key
+
 
 class GameKind(str, Enum):
     QUIZ = "QUIZ"
@@ -60,6 +62,7 @@ def normalize_lesson(lesson: dict) -> dict:
     if not lesson:
         return lesson
     packed = dict(lesson)
+    packed = normalize_age_fields(packed)
     fallback = packed.pop("game_type", None)
     questions = []
     for question in packed.get("questions") or []:
@@ -72,6 +75,9 @@ def normalize_lesson(lesson: dict) -> dict:
 
 class LessonDraft(BaseModel):
     category_name: str
+    age_range: str = Field(description="One age range key from the given list, for example 3-6.")
+    age_min: int = Field(ge=1, le=18)
+    age_max: int = Field(ge=1, le=18)
     title: str
     overview: str
     thumbnail_prompt: str = Field(description="Detailed picture prompt: same characters, place, action, hands, and light. No text.")
@@ -121,4 +127,11 @@ class LessonDraft(BaseModel):
                     raise ValueError("Spelling tiles must include every letter of the word")
             elif not (question.answer or "").strip():
                 raise ValueError("Drawing needs the letter or word to trace")
+        chosen = range_for_key(self.age_range)
+        if chosen is None:
+            raise ValueError("Pick an age range from the list")
+        if self.age_min != chosen["age_min"] or self.age_max != chosen["age_max"]:
+            raise ValueError("Age range does not match the chosen band")
+        if self.age_min > self.age_max:
+            raise ValueError("Age range is backwards")
         return self

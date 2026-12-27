@@ -15,6 +15,9 @@ class SkillCreate(BaseModel):
     title: str
     overview: str
     categories: Optional[List[str]] = None
+    age_min: Optional[int] = None
+    age_max: Optional[int] = None
+    age_range: Optional[str] = None
 
 
 class StepCreate(BaseModel):

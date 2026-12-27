@@ -12,6 +12,7 @@ from PIL import Image
 
 from db.models import Category, SessionLocal
 from studio.lesson import GameKind, LessonDraft, QuestionDraft, StepDraft, normalize_lesson
+from utils.age_ranges import age_range_list, range_for_key
 from studio.media import _missing_env, higgsfield_image, higgsfield_video
 
 ROOT = Path("studio_drafts")
@@ -23,6 +24,7 @@ _ACTIVE = {"reading", "writing", "drawing", "filming"}
 _RULES = """You are writing one children's practice lesson from the uploaded source document.
 Read the whole document. Use only facts that are in it. Do not invent a medical claim, a new character, or a new step.
 Pick category_name exactly from the given category list.
+Pick age_range exactly from the given age range list. Choose the band that fits the difficulty of the steps.
 
 Lesson writing:
 - title and overview should sound like a calm teacher talking to a parent
@@ -192,6 +194,7 @@ def public_job(job: dict) -> dict:
         },
         "skill_id": job.get("skill_id"),
         "categories": existing_categories(),
+        "age_ranges": age_range_list(),
         "can_edit": bool(lesson) and job["status"] != "saved",
         "can_save": _lesson_complete(job) and not job.get("working") and job["status"] != "saved",
     }
@@ -353,6 +356,9 @@ def update_lesson(job_id: str, payload: dict) -> dict:
         current = dict(job["lesson"])
         incoming = dict(payload or {})
         incoming["category_name"] = incoming.get("category_name") or current.get("category_name") or ""
+        incoming["age_range"] = incoming.get("age_range") or current.get("age_range") or ""
+        incoming["age_min"] = incoming.get("age_min") if incoming.get("age_min") is not None else current.get("age_min")
+        incoming["age_max"] = incoming.get("age_max") if incoming.get("age_max") is not None else current.get("age_max")
         lesson = LessonDraft.model_validate(normalize_lesson(incoming))
         job["lesson"] = lesson.model_dump(mode="json")
         _save(job)
@@ -685,19 +691,28 @@ def _video_prompt(lesson: LessonDraft) -> str:
 def _write_lesson(source: str) -> LessonDraft:
     categories = existing_categories()
     names = ", ".join(item["name"] for item in categories)
+    ages = ", ".join(item["key"] for item in age_range_list())
     lesson = _parse(
         LessonDraft,
-        _RULES + f" Existing categories: {names}.",
+        _RULES + f" Existing categories: {names}. Age ranges: {ages}.",
         source,
     )
     if len({question.question_type for question in lesson.questions}) < 2:
         lesson = _parse(
             LessonDraft,
-            _RULES + f" Existing categories: {names}. The last draft used only one question type. Mix at least one QUIZ question and one IMAGE_GUESS question.",
+            _RULES + f" Existing categories: {names}. Age ranges: {ages}. The last draft used only one question type. Mix at least one QUIZ question and one IMAGE_GUESS question.",
             source,
         )
     allowed = {item["name"].lower(): item["name"] for item in categories}
     lesson.category_name = allowed.get((lesson.category_name or "").strip().lower(), "")
+    chosen = range_for_key(lesson.age_range)
+    if chosen is None:
+        lesson.age_range = "3-7"
+        lesson.age_min = 3
+        lesson.age_max = 7
+    else:
+        lesson.age_min = chosen["age_min"]
+        lesson.age_max = chosen["age_max"]
     return lesson
 
 

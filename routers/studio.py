@@ -73,6 +73,9 @@ async def again(job_id: str):
 
 class LessonIn(BaseModel):
     category_name: Optional[str] = None
+    age_range: Optional[str] = None
+    age_min: Optional[int] = None
+    age_max: Optional[int] = None
     title: str
     overview: str
     thumbnail_prompt: str

@@ -9,6 +9,7 @@ from utils.auth import get_current_user, get_admin_user
 from utils.file_handler import get_file_url, save_image, save_video, save_attachment, delete_file
 from routers.child import require_verified, require_access, require_editor
 from utils.notify import notify_circle, safe_notify
+from utils.age_ranges import closest_range, key_for_ages, range_for_key
 
 router = APIRouter(prefix="/api/learning")
 
@@ -31,6 +32,9 @@ def skill_dict(skill: Skill, with_steps: bool = False):
         "thumbnail_url": get_file_url(skill.thumbnail_url) if skill.thumbnail_url else None,
         "video_url": get_file_url(skill.video_url) if skill.video_url else None,
         "categories": skill.categories or [],
+        "age_min": skill.age_min,
+        "age_max": skill.age_max,
+        "age_range": key_for_ages(skill.age_min, skill.age_max),
         "step_count": len(skill.steps),
         "has_game": skill.game is not None,
     }
@@ -118,6 +122,9 @@ async def create_skill(
     categories: str = Form(None),
     thumbnail_file: UploadFile = File(None),
     video_file: UploadFile = File(None),
+    age_min: int = Form(None),
+    age_max: int = Form(None),
+    age_range: str = Form(None),
     current_user: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
@@ -133,6 +140,9 @@ async def create_skill(
             title=title,
             overview=overview,
             categories=parsed_categories,
+            age_min=age_min,
+            age_max=age_max,
+            age_range=age_range,
         )
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Validation error: {str(e)}")
@@ -145,6 +155,9 @@ async def create_skill(
 
     thumbnail_url = await save_image(thumbnail_file) if thumbnail_file else None
     video_url = await save_video(video_file) if video_file else None
+    chosen = range_for_key(data.age_range) or (
+        closest_range(data.age_min, data.age_max) if data.age_min is not None and data.age_max is not None else None
+    )
     skill = Skill(
         category_id=category.id,
         title=data.title,
@@ -152,6 +165,8 @@ async def create_skill(
         thumbnail_url=thumbnail_url,
         video_url=video_url,
         categories=data.categories or [],
+        age_min=chosen["age_min"] if chosen else None,
+        age_max=chosen["age_max"] if chosen else None,
     )
     db.add(skill)
     try:
@@ -189,6 +204,9 @@ async def update_skill(
     categories: str = Form(None),
     thumbnail_file: UploadFile = File(None),
     video_file: UploadFile = File(None),
+    age_min: int = Form(None),
+    age_max: int = Form(None),
+    age_range: str = Form(None),
     current_user: User = Depends(get_admin_user),
     db: Session = Depends(get_db),
 ):
@@ -210,6 +228,10 @@ async def update_skill(
             updates["categories"] = json.loads(categories)
         except json.JSONDecodeError:
             raise HTTPException(status_code=400, detail="Invalid categories JSON")
+    if age_range is not None or age_min is not None or age_max is not None:
+        chosen = range_for_key(age_range) or closest_range(age_min, age_max)
+        updates["age_min"] = chosen["age_min"]
+        updates["age_max"] = chosen["age_max"]
 
     old_thumbnail = None
     old_video = None

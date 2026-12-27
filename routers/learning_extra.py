@@ -15,9 +15,11 @@ from db.models import Category, Child, GameAttempt, ScheduleSkillChild, Skill, U
 from routers.child import require_access, require_editor, require_verified
 from routers.learning import schedule_dict, skill_dict
 from schemas.learning_extra import ScheduleBulkCreate, SkillCategoriesSet
+from utils.age_ranges import age_range_list, skill_fits_age
 from utils.auth import get_admin_user, get_current_user
 from utils.errors import error_response
 from utils.file_handler import get_file_url
+from utils.personalize import build_feed
 
 router = APIRouter(prefix="/api/learning")
 
@@ -131,11 +133,18 @@ def category_summary(
     return {"child_id": child_id, "categories": result}
 
 
+@router.get("/age-ranges", response_model=None)
+def list_age_ranges(current_user: User = Depends(get_current_user)):
+    require_verified(current_user)
+    return {"age_ranges": age_range_list()}
+
+
 @router.get("/library", response_model=None)
 def lesson_library(
     q: Optional[str] = None,
     category_id: Optional[int] = None,
     child_id: Optional[int] = None,
+    age_fit: Optional[bool] = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -157,14 +166,32 @@ def lesson_library(
     done = _done_skill_ids(db, child.id) if child is not None else set()
     items = []
     for skill in skills:
+        fits = True if child is None else skill_fits_age(child.age, skill.age_min, skill.age_max)
+        if age_fit and child is not None and not fits:
+            continue
         item = skill_dict(skill)
         item["game_id"] = skill.game.id if skill.game else None
         item["question_count"] = len(skill.game.questions) if skill.game else 0
         if child is not None:
             item["added"] = skill.id in added
             item["done"] = skill.id in done
+            item["age_fit"] = fits
         items.append(item)
-    return {"child_id": child_id, "skills": items}
+    return {"child_id": child_id, "age": child.age if child is not None else None, "skills": items}
+
+
+@router.get("/children/{child_id}/feed", response_model=None)
+def child_feed(
+    child_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Personalized home feed: continue in-progress work, then ranked lessons."""
+    require_verified(current_user)
+    child = _child_for(db, current_user, child_id)
+    if child is None:
+        return _not_found("Child")
+    return build_feed(db, child)
 
 
 @router.post("/schedule/bulk", status_code=status.HTTP_201_CREATED, response_model=None)

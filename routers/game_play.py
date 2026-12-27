@@ -21,6 +21,7 @@ from utils.auth import get_current_user
 from utils.coins import NotEnoughCoins, ReusedId, grant_answer, grant_game, jar_dict, prefs_for, spend
 from utils.errors import error_response
 from utils.notify import notify_circle, safe_notify
+from utils.personalize import next_skills
 
 router = APIRouter(prefix="/api/game")
 
@@ -278,6 +279,7 @@ def submit_play(
         "jar": jar_dict(prefs),
         "points_earned": points_earned,
         "child_points": child.points,
+        "next_skills": next_skills(db, child, game.skill) if game.skill is not None else [],
     }
 
 

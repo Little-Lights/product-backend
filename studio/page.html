@@ -139,6 +139,7 @@
           <input id="title">
           <label>Overview</label>
           <textarea id="overview"></textarea>
+          <p class="muted" id="review-age"></p>
           <label>Narration</label>
           <textarea id="narration"></textarea>
         </div>
@@ -187,9 +188,11 @@
     <section id="stage-check" hidden>
       <div class="card">
         <h2>Final check</h2>
-        <p class="muted">Pick the category, look over the lesson, then save it to the library.</p>
+        <p class="muted">Pick the category and age range, look over the lesson, then save it to the library.</p>
         <label>Category</label>
         <div class="cats" id="cats"></div>
+        <label>Age range</label>
+        <div class="cats" id="ages"></div>
       </div>
       <div class="card check-grid">
         <img id="check-thumb" alt="">
@@ -227,6 +230,7 @@
     let stage = "upload";
     let panel = "lesson";
     let categoryId = "";
+    let ageRange = "";
     let replaceTarget = null;
     let saveTimer = null;
 
@@ -278,6 +282,8 @@
         button.onclick = () => {
           remember(button.dataset.draft);
           dirty = false;
+          categoryId = "";
+          ageRange = "";
           if (timer) clearTimeout(timer);
           poll();
         };
@@ -312,6 +318,7 @@
       job = null;
       dirty = false;
       categoryId = "";
+      ageRange = "";
       if (timer) clearTimeout(timer);
       localStorage.removeItem("studio_job");
       history.replaceState(null, "", "/studio");
@@ -456,7 +463,7 @@
     function setButtons() {
       const busy = Boolean(job && (job.working || ["reading", "writing", "drawing", "filming"].includes(job.status)));
       const canEdit = Boolean(job && job.can_edit);
-      document.querySelector("#save").disabled = !(job && job.can_save && categoryId);
+      document.querySelector("#save").disabled = !(job && job.can_save && categoryId && ageRange);
       document.querySelector("#next").disabled = !(job && job.lesson);
       document.querySelector("#again").disabled = !job || busy || job.status === "saved";
       document.querySelectorAll("[data-busy], #redraw-thumb, #remake-video, #replace-thumb, #replace-video").forEach((button) => {
@@ -476,6 +483,7 @@
           document.querySelector("#scene" + index).value = scene || "";
         });
         document.querySelector("#review-title").textContent = lesson.title || "Lesson";
+        document.querySelector("#review-age").textContent = lesson.age_range ? ("Age range " + lesson.age_range) : "";
         renderSteps(current);
         renderQuestions(current);
       } else {
@@ -490,6 +498,7 @@
       document.querySelector("#video-wait").hidden = Boolean(current.media.video);
       document.querySelector("#game").textContent = "Quiz";
       fillCategories(current);
+      fillAges(current);
       const locked = current.status === "saved";
       document.querySelectorAll("#stage-review input, #stage-review textarea, #stage-review select").forEach((field) => {
         field.disabled = locked;
@@ -513,6 +522,24 @@
         button.onclick = () => {
           categoryId = button.dataset.category;
           fillCategories(current);
+          setButtons();
+        };
+      });
+    }
+
+    function fillAges(current) {
+      const box = document.querySelector("#ages");
+      if (!box) return;
+      const suggested = (current.age_ranges || []).find((item) => item.key === (current.lesson && current.lesson.age_range));
+      if (!ageRange) ageRange = suggested ? suggested.key : ((current.lesson && current.lesson.age_range) || "");
+      const ranges = [...(current.age_ranges || [])];
+      box.innerHTML = ranges.map((item) => `
+        <button type="button" data-age="${item.key}" class="${item.key === ageRange ? "current" : ""}">${esc(item.label)}</button>
+      `).join("");
+      document.querySelectorAll("[data-age]").forEach((button) => {
+        button.onclick = () => {
+          ageRange = button.dataset.age;
+          fillAges(current);
           setButtons();
         };
       });
@@ -663,6 +690,7 @@
       document.querySelector("#check-steps").innerHTML = "<h3>Steps</h3>" + lesson.steps.map((step, index) => `<p><strong>${index + 1}. ${esc(step.title)}</strong> ${esc(step.description)}</p>`).join("");
       document.querySelector("#check-game").innerHTML = "<h3>Quiz</h3>" + lesson.questions.map((question, index) => `<p><strong>${index + 1}. ${esc(questionKind(question))}</strong> ${esc(question.text)}</p>`).join("");
       fillCategories(current);
+      fillAges(current);
     }
 
     function collectSafe(current) {
@@ -678,6 +706,12 @@
       lesson.scene_prompts = [0, 1, 2].map((index) => document.querySelector("#scene" + index).value.trim());
       const category = (job.categories || []).find((item) => String(item.id) === String(categoryId));
       if (category) lesson.category_name = category.name;
+      const chosenAge = (job.age_ranges || []).find((item) => item.key === ageRange);
+      if (chosenAge) {
+        lesson.age_range = chosenAge.key;
+        lesson.age_min = chosenAge.age_min;
+        lesson.age_max = chosenAge.age_max;
+      }
       lesson.steps = lesson.steps.map((step, index) => ({
         title: document.querySelector(`[data-step-title="${index}"]`).value.trim(),
         description: document.querySelector(`[data-step-description="${index}"]`).value.trim(),
@@ -847,6 +881,7 @@
     };
     document.querySelector("#save").onclick = async () => {
       if (!categoryId) { errorEl.textContent = "Pick a category"; return; }
+      if (!ageRange) { errorEl.textContent = "Pick an age range"; return; }
       document.querySelector("#save").disabled = true;
       errorEl.textContent = "";
       noticeEl.textContent = "Saving to the library. Pictures and video are uploading now.";
