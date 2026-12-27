@@ -4,9 +4,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from db.models import User
+from db.models import Category, Skill, User, get_db
 from routers.child import require_verified
+from routers.learning import skill_dict
+from utils.age_ranges import age_range_list, ages_from_key, range_for_key
+from utils.file_handler import delete_file
 from studio.engine import (
     delete_draft,
     get_job,
@@ -46,6 +50,111 @@ def _owned_job(job_id: str, user: User):
 @router.get("/studio")
 async def studio_page():
     return HTMLResponse(_page())
+
+
+def _authored_skill(db: Session, skill_id: int, user: User):
+    return db.query(Skill).filter(Skill.id == skill_id, Skill.created_by == user.id).first()
+
+
+def _lesson_card(skill: Skill) -> dict:
+    data = skill_dict(skill)
+    data["category_name"] = skill.category.name if skill.category else ""
+    data["question_count"] = len(skill.game.questions) if skill.game else 0
+    return data
+
+
+@router.get("/studio/lessons")
+async def read_lessons(current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    rows = (
+        db.query(Skill)
+        .filter(Skill.created_by == current_user.id)
+        .order_by(Skill.id.desc())
+        .all()
+    )
+    return {
+        "lessons": [_lesson_card(skill) for skill in rows],
+        "categories": [{"id": row.id, "name": row.name} for row in db.query(Category).order_by(Category.name).all()],
+        "age_ranges": age_range_list(),
+    }
+
+
+@router.get("/studio/lessons/{skill_id}")
+async def read_lesson(skill_id: int, current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    skill = _authored_skill(db, skill_id, current_user)
+    if skill is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    packed = _lesson_card(skill)
+    packed["steps"] = skill_dict(skill, with_steps=True).get("steps", [])
+    return packed
+
+
+class LessonEdit(BaseModel):
+    title: Optional[str] = None
+    overview: Optional[str] = None
+    category_id: Optional[int] = None
+    age_range: Optional[str] = None
+
+
+@router.patch("/studio/lessons/{skill_id}")
+async def edit_lesson(
+    skill_id: int,
+    data: LessonEdit,
+    current_user: User = Depends(_studio_user),
+    db: Session = Depends(get_db),
+):
+    skill = db.query(Skill).filter(Skill.id == skill_id, Skill.created_by == current_user.id).first()
+    if skill is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    if data.title is not None:
+        title = data.title.strip()
+        if not title:
+            raise HTTPException(status_code=400, detail="Title cannot be empty")
+        taken = db.query(Skill).filter(Skill.title == title, Skill.id != skill.id).first()
+        if taken:
+            raise HTTPException(status_code=400, detail="A lesson with this title already exists")
+        skill.title = title
+    if data.overview is not None:
+        overview = data.overview.strip()
+        if not overview:
+            raise HTTPException(status_code=400, detail="Overview cannot be empty")
+        skill.overview = overview
+    if data.category_id is not None:
+        category = db.query(Category).filter(Category.id == data.category_id).first()
+        if category is None:
+            raise HTTPException(status_code=400, detail="Pick an existing category")
+        skill.category_id = category.id
+        skill.category_ids = [category.id]
+    if data.age_range is not None:
+        chosen = range_for_key(data.age_range)
+        if chosen is None:
+            raise HTTPException(status_code=400, detail="Pick an age range")
+        skill.age_min, skill.age_max = ages_from_key(chosen["key"])
+    try:
+        db.commit()
+        db.refresh(skill)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+    return _lesson_card(skill)
+
+
+@router.delete("/studio/lessons/{skill_id}")
+async def remove_lesson(skill_id: int, current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    skill = db.query(Skill).filter(Skill.id == skill_id, Skill.created_by == current_user.id).first()
+    if skill is None:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    thumbnail_url = skill.thumbnail_url
+    video_url = skill.video_url
+    step_thumbnails = [step.thumbnail_url for step in skill.steps if step.thumbnail_url]
+    question_images = []
+    if skill.game:
+        question_images = [question.image_url for question in skill.game.questions if question.image_url]
+    db.delete(skill)
+    db.commit()
+    for path in [thumbnail_url, video_url, *step_thumbnails, *question_images]:
+        if path:
+            delete_file(path)
+    return {"deleted": True}
 
 
 @router.get("/studio/jobs")

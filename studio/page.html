@@ -6,43 +6,63 @@
   <title>Lesson studio</title>
   <style>
     :root {
-      --ink: #1b2430;
-      --muted: #667085;
-      --line: #e4e9f0;
-      --paper: #f5f7fb;
-      --card: #ffffff;
-      --accent: #2457d6;
-      --accent-soft: #eef3ff;
+      --ink: #243044;
+      --muted: #6d7686;
+      --line: #e6ddd0;
+      --paper: #f6f1e8;
+      --card: #fffdf9;
+      --accent: #2f6f62;
+      --accent-soft: #e7f3ef;
+      --warm: #c9844a;
       --danger: #b42318;
       --ok: #0f7b4c;
+      --shadow: 0 10px 30px rgba(54, 42, 28, 0.06);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; background: var(--paper); color: var(--ink); }
-    main { max-width: 980px; margin: 0 auto; padding: 28px 18px 120px; }
-    h1 { margin: 0; font-size: 30px; letter-spacing: -0.03em; }
-    h2 { margin: 0 0 8px; font-size: 22px; }
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(201, 132, 74, 0.12), transparent 32%),
+        radial-gradient(circle at top right, rgba(47, 111, 98, 0.10), transparent 28%),
+        var(--paper);
+      color: var(--ink);
+    }
+    main { max-width: 1040px; margin: 0 auto; padding: 28px 18px 120px; }
+    h1 { margin: 0; font-size: 32px; letter-spacing: -0.04em; }
+    h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.03em; }
     h3 { margin: 0 0 10px; font-size: 16px; }
-    p { line-height: 1.5; }
+    p { line-height: 1.55; }
     .lead, .muted { color: var(--muted); }
-    .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 22px; }
-    #fresh, #sign-out, #signed-in { white-space: nowrap; }
-    #signed-in { align-self: center; font-size: 14px; }
+    .top { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 22px; }
+    .brand { display: grid; gap: 4px; }
+    .brand small { color: var(--warm); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
+    .who { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+      padding: 8px 12px; font-size: 13px; color: var(--muted);
+    }
+    .chip strong { color: var(--ink); font-weight: 650; }
+    #signed-in { color: var(--ink); font-weight: 650; }
+    #fresh, #sign-out { white-space: nowrap; }
     .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
-    .stepper button { background: white; color: var(--muted); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; }
+    .stepper[hidden] { display: none; }
+    .stepper button { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 16px; padding: 12px; text-align: left; box-shadow: var(--shadow); }
     .stepper button strong { display: block; color: var(--ink); font-size: 14px; }
     .stepper button.current { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     .stepper button:disabled { opacity: 0.55; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-top: 14px; }
-    .drop { display: grid; place-items: center; gap: 8px; min-height: 220px; border: 1.5px dashed #c5d0e0; border-radius: 18px; background: #fbfcfe; cursor: pointer; text-align: center; padding: 28px; }
-    .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px; margin-top: 14px; box-shadow: var(--shadow); }
+    .drop { display: grid; place-items: center; gap: 8px; min-height: 220px; border: 1.5px dashed #d3c4b0; border-radius: 20px; background: #fbf7f1; cursor: pointer; text-align: center; padding: 28px; transition: 0.15s ease; }
+    .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
     .drop input { display: none; }
     .file-name { font-weight: 600; }
     .progress { display: grid; gap: 10px; }
-    .progress div { display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: #f7f9fc; }
+    .progress div { display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: #f7f1e8; }
     .progress .done { color: var(--ok); }
     .progress .now { background: var(--accent-soft); color: var(--accent); }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
-    .tabs button { background: white; color: var(--ink); border: 1px solid var(--line); }
+    .tabs button { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
     .tabs button.current { background: var(--ink); color: white; border-color: var(--ink); }
     .panel[hidden] { display: none; }
     .media { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
@@ -50,11 +70,11 @@
     label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
     input:not([type=radio]):not([type=file]):not([type=checkbox]), textarea, select { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font: inherit; background: white; }
     textarea { min-height: 84px; resize: vertical; }
-    button { border: 0; border-radius: 999px; padding: 10px 14px; font: inherit; cursor: pointer; background: var(--ink); color: white; }
+    button { border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; cursor: pointer; background: var(--ink); color: white; }
     button.secondary { background: white; color: var(--ink); border: 1px solid var(--line); }
     button.danger { background: white; color: var(--danger); border: 1px solid #f0c2be; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    img, video { width: 100%; max-height: 240px; object-fit: cover; border-radius: 14px; background: #e8edf4; display: block; }
+    img, video { width: 100%; max-height: 240px; object-fit: cover; border-radius: 14px; background: #efe6d8; display: block; }
     video { max-height: 280px; object-fit: contain; background: #111; }
     img:not([src]), video:not([src]) { display: none; }
     .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
@@ -63,25 +83,42 @@
     .option { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 8px; }
     .error { color: var(--danger); }
     .ok { color: var(--ok); }
-    .wait { padding: 28px 12px; text-align: center; color: var(--muted); background: #eef3f9; border-radius: 12px; }
-    #drafts { margin-top: 22px; }
+    .wait { padding: 28px 12px; text-align: center; color: var(--muted); background: #f3ece2; border-radius: 12px; }
+    .hero { display: grid; grid-template-columns: 1.4fr 0.8fr; gap: 14px; margin-top: 8px; }
+    .hero .card { margin-top: 0; }
+    .hero-create { background: linear-gradient(160deg, #fffdf9, #eef6f3); }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin: 28px 0 8px; }
+    .section-head h2 { margin: 0; }
+    .lesson-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .lesson-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); display: grid; }
+    .lesson-card img { max-height: 150px; border-radius: 0; }
+    .lesson-card .body { padding: 14px; display: grid; gap: 8px; }
+    .lesson-card h3 { margin: 0; font-size: 16px; }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+    .empty { padding: 22px; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); background: rgba(255,253,249,0.7); }
     .draft-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
-    .draft { width: 100%; display: flex; justify-content: space-between; gap: 12px; background: white; color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; text-align: left; }
+    .draft { width: 100%; display: flex; justify-content: space-between; gap: 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; text-align: left; }
     .draft span { color: var(--muted); }
     details { margin-top: 12px; color: var(--muted); }
     details textarea { margin-top: 8px; }
-    .footer { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(245,247,251,0.96); border-top: 1px solid var(--line); padding: 14px 0 18px; margin-top: 18px; }
-    .check-grid { display: grid; grid-template-columns: 180px 1fr; gap: 16px; }
+    .footer { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(246,241,232,0.94); border-top: 1px solid var(--line); padding: 14px 0 18px; margin-top: 18px; }
+    .check-grid, .edit-grid { display: grid; grid-template-columns: 220px 1fr; gap: 16px; }
+    .step-preview { display: grid; gap: 10px; }
+    .step-preview article { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: start; }
+    .step-preview img { max-height: 72px; }
+    #gate { max-width: 460px; margin: 8vh auto 0; }
     @media (max-width: 760px) {
-      .stepper, .media, .check-grid { grid-template-columns: 1fr; }
+      .stepper, .media, .check-grid, .edit-grid, .hero, .step-preview article { grid-template-columns: 1fr; }
+      .top { align-items: flex-start; flex-direction: column; }
     }
   </style>
 </head>
 <body>
   <main>
     <section id="gate" class="card">
+      <p class="brand"><small>Little Lights</small></p>
       <h2>Sign in to the studio</h2>
-      <p class="muted">Use the same email you use in the Little Lights app. Lessons you save appear in Authored Lessons.</p>
+      <p class="muted">Use the same email as the app. Lessons you save show up in Authored Lessons, and you can edit or remove them here later.</p>
       <label>Email</label>
       <input id="gate-email" type="email" autocomplete="email">
       <div id="gate-code-wrap" hidden>
@@ -96,18 +133,20 @@
     </section>
     <div id="studio-app" hidden>
     <div class="top">
-      <div>
-        <h1>Lesson studio</h1>
-        <p class="lead">Upload a file, review the lesson, then save it. You can edit text or replace any picture or video.</p>
+      <div class="brand">
+        <small>Little Lights studio</small>
+        <h1>Your lesson desk</h1>
+        <p class="lead">Make a lesson, keep drafts, and look after the ones you already published.</p>
       </div>
-      <div class="actions">
-        <span class="muted" id="signed-in"></span>
+      <div class="who">
+        <span class="chip" id="signed-in"></span>
+        <span class="chip" title="Credits will be used here later">Credits <strong>later</strong></span>
         <button type="button" id="sign-out" class="secondary">Sign out</button>
-        <button type="button" id="fresh" class="secondary">Start a new lesson</button>
+        <button type="button" id="fresh">New lesson</button>
       </div>
     </div>
 
-    <div class="stepper">
+    <div class="stepper" id="stepper" hidden>
       <button type="button" data-stage="upload"><strong>1. Upload</strong>Choose a file</button>
       <button type="button" data-stage="generate"><strong>2. Generate</strong>Make the lesson</button>
       <button type="button" data-stage="review"><strong>3. Review</strong>Edit anything</button>
@@ -117,7 +156,63 @@
     <p class="error" id="error"></p>
     <p class="ok" id="notice"></p>
 
-    <section id="stage-upload" class="card">
+    <section id="stage-home">
+      <div class="hero">
+        <div class="card hero-create">
+          <h2>Start from a file</h2>
+          <p class="muted">Drop in a PDF, Markdown, or text note. The studio writes the lesson, pictures, and video, then you review it before it goes live.</p>
+          <div class="actions">
+            <button type="button" id="home-create">Create a lesson</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>On this desk</h2>
+          <p class="muted" id="desk-summary">Loading your lessons…</p>
+        </div>
+      </div>
+      <div class="section-head">
+        <h2>Published lessons</h2>
+        <span class="muted" id="lesson-count"></span>
+      </div>
+      <div class="lesson-grid" id="lesson-list"></div>
+      <div class="section-head">
+        <h2>Drafts</h2>
+      </div>
+      <div id="draft-list"></div>
+    </section>
+
+    <section id="stage-edit" hidden>
+      <div class="card edit-grid">
+        <div>
+          <img id="edit-thumb" alt="">
+          <video id="edit-video" controls></video>
+        </div>
+        <div>
+          <h2>Edit lesson</h2>
+          <p class="muted">Changes here update the lesson children already see in the library.</p>
+          <label>Title</label>
+          <input id="edit-title">
+          <label>Overview</label>
+          <textarea id="edit-overview"></textarea>
+          <label>Category</label>
+          <select id="edit-category"></select>
+          <label>Age range</label>
+          <select id="edit-age"></select>
+          <div class="actions">
+            <button type="button" id="edit-save">Save changes</button>
+            <button type="button" id="edit-cancel" class="secondary">Back to desk</button>
+            <button type="button" id="edit-delete" class="danger">Delete lesson</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Steps in this lesson</h3>
+        <p class="muted">These stay as they were published. To remake pictures or the quiz, create a new lesson from a file.</p>
+        <div class="step-preview" id="edit-steps"></div>
+      </div>
+    </section>
+
+    <section id="stage-upload" class="card" hidden>
       <h2>Upload a lesson file</h2>
       <p class="muted">PDF, Markdown, or text. The studio will write the lesson, pictures, and video.</p>
       <label class="drop" id="drop">
@@ -127,11 +222,7 @@
       </label>
       <div class="actions">
         <button type="button" id="build">Build the lesson</button>
-      </div>
-      <div id="drafts" hidden>
-        <h3>Drafts</h3>
-        <p class="muted">Open a draft to keep working, or start a new lesson.</p>
-        <div id="draft-list"></div>
+        <button type="button" id="upload-back" class="secondary">Back to desk</button>
       </div>
     </section>
 
@@ -249,12 +340,14 @@
     let job = null;
     let dirty = false;
     let rendering = false;
-    let stage = "upload";
+    let stage = "home";
     let panel = "lesson";
     let categoryId = "";
     let ageRange = "";
     let replaceTarget = null;
     let saveTimer = null;
+    let desk = { lessons: [], categories: [], age_ranges: [] };
+    let editingId = null;
 
     function remember(id) {
       jobId = id;
@@ -277,20 +370,66 @@
       }
       errorEl.textContent = "";
       resetStudio();
-      loadDrafts();
+      loadDesk();
+    }
+
+    async function loadDesk() {
+      await Promise.all([loadLessons(), loadDrafts()]);
+      const published = desk.lessons.length;
+      const drafts = document.querySelectorAll("#draft-list [data-draft]").length;
+      document.querySelector("#desk-summary").textContent =
+        published || drafts
+          ? published + " published · " + drafts + " draft" + (drafts === 1 ? "" : "s")
+          : "Nothing published yet. Start with a file when you are ready.";
+    }
+
+    async function loadLessons() {
+      const response = await fetch("/studio/lessons");
+      const body = await readJson(response);
+      const list = document.querySelector("#lesson-list");
+      if (!response.ok) {
+        list.innerHTML = `<div class="empty">${esc(body.detail || "Could not load your lessons")}</div>`;
+        return;
+      }
+      desk = body;
+      document.querySelector("#lesson-count").textContent = body.lessons.length ? body.lessons.length + " saved" : "";
+      if (!body.lessons.length) {
+        list.innerHTML = `<div class="empty">Lessons you save will land here. You can edit the title, overview, category, or age range, or delete one you no longer want.</div>`;
+        return;
+      }
+      list.innerHTML = body.lessons.map((lesson) => `
+        <article class="lesson-card">
+          ${lesson.thumbnail_url ? `<img src="${esc(lesson.thumbnail_url)}" alt="">` : `<div class="wait">No picture</div>`}
+          <div class="body">
+            <h3>${esc(lesson.title)}</h3>
+            <div class="meta">
+              <span>${esc(lesson.category_name || "No category")}</span>
+              <span>${lesson.age_range ? "Ages " + esc(lesson.age_range) : "Age not set"}</span>
+              <span>${lesson.step_count || 0} steps</span>
+            </div>
+            <div class="actions">
+              <button type="button" data-edit="${lesson.id}">Edit</button>
+              <button type="button" class="danger" data-remove="${lesson.id}">Delete</button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+      list.querySelectorAll("[data-edit]").forEach((button) => {
+        button.onclick = () => openLesson(button.dataset.edit);
+      });
+      list.querySelectorAll("[data-remove]").forEach((button) => {
+        button.onclick = () => deleteLesson(button.dataset.remove);
+      });
     }
 
     async function loadDrafts() {
       const response = await fetch("/studio/jobs");
       const drafts = await response.json();
-      const box = document.querySelector("#drafts");
       const list = document.querySelector("#draft-list");
       if (!response.ok || !drafts.length) {
-        box.hidden = true;
-        list.innerHTML = "";
+        list.innerHTML = `<div class="empty">No drafts waiting. A lesson you keep unfinished will show up here.</div>`;
         return;
       }
-      box.hidden = false;
       list.innerHTML = drafts.map((draft) => `
         <div class="draft-row">
           <button type="button" class="draft" data-draft="${draft.id}">
@@ -323,9 +462,56 @@
           if (jobId === button.dataset.delete || localStorage.getItem("studio_job") === button.dataset.delete) {
             resetStudio();
           }
-          loadDrafts();
+          loadDesk();
         };
       });
+    }
+
+    async function openLesson(id) {
+      const response = await fetch("/studio/lessons/" + id);
+      const lesson = await readJson(response);
+      if (!response.ok) {
+        errorEl.textContent = lesson.detail || "Could not open that lesson";
+        return;
+      }
+      editingId = lesson.id;
+      errorEl.textContent = "";
+      noticeEl.textContent = "";
+      document.querySelector("#edit-title").value = lesson.title || "";
+      document.querySelector("#edit-overview").value = lesson.overview || "";
+      document.querySelector("#edit-thumb").src = lesson.thumbnail_url || "";
+      document.querySelector("#edit-video").src = lesson.video_url || "";
+      document.querySelector("#edit-category").innerHTML = desk.categories.map((category) =>
+        `<option value="${category.id}" ${Number(category.id) === Number(lesson.category_id) ? "selected" : ""}>${esc(category.name)}</option>`
+      ).join("");
+      document.querySelector("#edit-age").innerHTML = desk.age_ranges.map((item) =>
+        `<option value="${esc(item.key)}" ${item.key === lesson.age_range ? "selected" : ""}>${esc(item.label)}</option>`
+      ).join("");
+      document.querySelector("#edit-steps").innerHTML = (lesson.steps || []).map((step, index) => `
+        <article>
+          ${step.thumbnail_url ? `<img src="${esc(step.thumbnail_url)}" alt="">` : `<div class="wait">${index + 1}</div>`}
+          <div>
+            <strong>${esc(step.title || "Step " + (index + 1))}</strong>
+            <p class="muted">${esc(step.description || "")}</p>
+          </div>
+        </article>
+      `).join("") || `<p class="muted">This lesson has no steps.</p>`;
+      showStage("edit");
+    }
+
+    async function deleteLesson(id) {
+      if (!confirm("Delete this lesson from the library? Children will no longer see it.")) return;
+      const response = await fetch("/studio/lessons/" + id, { method: "DELETE" });
+      const body = await readJson(response);
+      if (!response.ok) {
+        errorEl.textContent = body.detail || "Could not delete that lesson";
+        return;
+      }
+      errorEl.textContent = "";
+      noticeEl.textContent = "Lesson deleted.";
+      editingId = null;
+      showStage("home");
+      loadDesk();
     }
 
     function draftLabel(status) {
@@ -347,7 +533,8 @@
       fileInput.value = "";
       document.querySelector("#file-label").textContent = "No file selected";
       noticeEl.textContent = "";
-      showStage("upload");
+      editingId = null;
+      showStage("home");
     }
 
     function markDirty() {
@@ -356,26 +543,77 @@
 
     function showStage(next) {
       stage = next;
-      ["upload", "generate", "review", "check"].forEach((name) => {
+      ["home", "edit", "upload", "generate", "review", "check"].forEach((name) => {
         document.querySelector("#stage-" + name).hidden = name !== stage;
       });
+      const creating = ["upload", "generate", "review", "check"].includes(stage);
+      document.querySelector("#stepper").hidden = !creating;
       document.querySelectorAll(".stepper button").forEach((button) => {
         button.classList.toggle("current", button.dataset.stage === stage);
         const order = ["upload", "generate", "review", "check"];
         const reached = job && job.lesson ? 3 : job ? 1 : 0;
         button.disabled = order.indexOf(button.dataset.stage) > reached && button.dataset.stage !== "upload";
       });
-      document.querySelector("#footer").hidden = stage === "upload" || stage === "generate";
+      document.querySelector("#footer").hidden = stage === "home" || stage === "edit" || stage === "upload" || stage === "generate";
       document.querySelector("#back").hidden = stage !== "check";
       document.querySelector("#next").hidden = stage !== "review";
       document.querySelector("#save").hidden = stage !== "check";
-      document.querySelector("#again").hidden = stage === "upload" || stage === "generate" || (job && job.status === "saved");
-      document.querySelector("#keep").hidden = stage === "upload" || stage === "generate";
+      document.querySelector("#again").hidden = stage === "home" || stage === "edit" || stage === "upload" || stage === "generate" || (job && job.status === "saved");
+      document.querySelector("#keep").hidden = stage === "home" || stage === "edit" || stage === "upload" || stage === "generate";
+      document.querySelector("#fresh").hidden = stage !== "home" && stage !== "edit";
       if (stage === "check" && job && job.lesson) renderCheck(job);
       setButtons();
     }
 
-    document.querySelector("#fresh").onclick = startFresh;
+    document.querySelector("#fresh").onclick = async () => {
+      try {
+        if (job && job.can_edit && dirty) await saveEdits();
+        await markDraft();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        return;
+      }
+      jobId = null;
+      job = null;
+      dirty = false;
+      categoryId = "";
+      ageRange = "";
+      if (timer) clearTimeout(timer);
+      localStorage.removeItem("studio_job");
+      history.replaceState(null, "", "/studio");
+      fileInput.value = "";
+      document.querySelector("#file-label").textContent = "No file selected";
+      errorEl.textContent = "";
+      noticeEl.textContent = "";
+      showStage("upload");
+    };
+    document.querySelector("#home-create").onclick = () => document.querySelector("#fresh").click();
+    document.querySelector("#upload-back").onclick = () => { resetStudio(); loadDesk(); };
+    document.querySelector("#edit-cancel").onclick = () => { editingId = null; showStage("home"); };
+    document.querySelector("#edit-delete").onclick = () => { if (editingId) deleteLesson(editingId); };
+    document.querySelector("#edit-save").onclick = async () => {
+      if (!editingId) return;
+      const response = await fetch("/studio/lessons/" + editingId, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.querySelector("#edit-title").value,
+          overview: document.querySelector("#edit-overview").value,
+          category_id: Number(document.querySelector("#edit-category").value),
+          age_range: document.querySelector("#edit-age").value,
+        }),
+      });
+      const body = await readJson(response);
+      if (!response.ok) {
+        errorEl.textContent = body.detail || "Could not save those changes";
+        return;
+      }
+      errorEl.textContent = "";
+      noticeEl.textContent = "Lesson updated.";
+      editingId = null;
+      showStage("home");
+      loadDesk();
+    };
     document.querySelector("#keep").onclick = startFresh;
     document.querySelectorAll(".stepper button").forEach((button) => {
       button.onclick = () => {
@@ -883,7 +1121,7 @@
       }
       errorEl.textContent = "";
       resetStudio();
-      loadDrafts();
+      loadDesk();
     };
     document.querySelector("#again").onclick = async () => {
       if (!confirm("Rebuild the whole lesson? This replaces the current text, pictures, and video.")) return;
@@ -912,11 +1150,11 @@
         if (!response.ok) throw new Error(body.detail || "Could not save");
         noticeEl.textContent = "Saved to the library.";
         localStorage.removeItem("studio_job");
-        job.status = "saved";
-        job.can_save = false;
-        job.can_edit = false;
-        render(job, false);
-        setButtons();
+        jobId = null;
+        job = null;
+        dirty = false;
+        showStage("home");
+        loadDesk();
       } catch (err) {
         errorEl.textContent = err.message;
         document.querySelector("#save").disabled = false;
@@ -946,9 +1184,10 @@
       const name = (me && me.profile && me.profile.name) || "";
       const email = (me && me.user && me.user.email) || "";
       document.querySelector("#signed-in").textContent = name || email;
-      showStage("upload");
-      if (!opened) loadDrafts();
-      else {
+      if (!opened) {
+        showStage("home");
+        loadDesk();
+      } else {
         remember(opened);
         poll();
       }
