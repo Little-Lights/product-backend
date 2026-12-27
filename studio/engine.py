@@ -193,6 +193,7 @@ def public_job(job: dict) -> dict:
             },
         },
         "skill_id": job.get("skill_id"),
+        "user_id": job.get("user_id"),
         "categories": existing_categories(),
         "age_ranges": age_range_list(),
         "can_edit": bool(lesson) and job["status"] != "saved",
@@ -240,7 +241,7 @@ def _media_url(job_id: str, name: str):
     return f"/studio/media/{job_id}/{name}?v={stamp}"
 
 
-def start_job(filename: str, raw: bytes) -> dict:
+def start_job(filename: str, raw: bytes, user_id: int = None) -> dict:
     missing = _missing_env()
     if missing:
         raise RuntimeError("Missing " + ", ".join(missing))
@@ -261,6 +262,7 @@ def start_job(filename: str, raw: bytes) -> dict:
         "working": None,
         "as_draft": True,
         "cancelled": False,
+        "user_id": user_id,
     }
     with _LOCK:
         _write(job_id, job)
@@ -296,11 +298,22 @@ def get_job(job_id: str) -> dict:
     return public_job(job) if job else None
 
 
-def list_jobs() -> list:
+def job_owned_by(job: dict, user_id: int, is_admin: bool = False) -> bool:
+    if not job:
+        return False
+    owner = job.get("user_id")
+    if owner is None:
+        return bool(is_admin)
+    return owner == user_id or bool(is_admin)
+
+
+def list_jobs(user_id: int = None, is_admin: bool = False) -> list:
     rows = []
     for path in ROOT.glob("*/job.json"):
         job = json.loads(path.read_text())
         if job.get("status") == "saved" or not job.get("as_draft"):
+            continue
+        if user_id is not None and not job_owned_by(job, user_id, is_admin):
             continue
         lesson = job.get("lesson") or {}
         rows.append({

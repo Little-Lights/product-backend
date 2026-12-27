@@ -19,7 +19,7 @@ def _store(path: Path, kind: str) -> str:
     return key
 
 
-def approve(job_id: str, category_id: int, lesson_payload: dict = None) -> dict:
+def approve(job_id: str, category_id: int, lesson_payload: dict = None, user_id: int = None) -> dict:
     if lesson_payload:
         update_lesson(job_id, lesson_payload)
     job = _read(job_id)
@@ -68,6 +68,7 @@ def approve(job_id: str, category_id: int, lesson_payload: dict = None) -> dict:
             category_ids=[category.id],
             age_min=age_min,
             age_max=age_max,
+            created_by=user_id,
         )
         db.add(skill)
         db.flush()

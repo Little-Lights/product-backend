@@ -117,7 +117,17 @@ def category_summary(
             members[value].add(skill.id)
     added = _scheduled_skill_ids(db, child.id) if child is not None else set()
     done = _done_skill_ids(db, child.id) if child is not None else set()
-    result = []
+    authored_ids = {skill.id for skill in all_skills if skill.created_by == current_user.id}
+    result = [{
+        "id": -1,
+        "name": "Authored Lessons",
+        "description": "Lessons you made in the studio.",
+        "thumbnail_url": None,
+        "lesson_count": len(authored_ids),
+    }]
+    if child is not None:
+        result[0]["added_count"] = len(authored_ids & added)
+        result[0]["done_count"] = len(authored_ids & done)
     for category in categories:
         item: Dict[str, Any] = {
             "id": category.id,
@@ -160,14 +170,16 @@ def lesson_library(
     if q and q.strip():
         query = query.filter(Skill.title.ilike(f"%{q.strip()}%"))
     skills: Any = query.order_by(Skill.title).all()
-    if category_id is not None:
+    if category_id == -1:
+        skills = [skill for skill in skills if skill.created_by == current_user.id]
+    elif category_id is not None:
         skills = [skill for skill in skills if category_id in category_ids_of(skill)]
     added = _scheduled_skill_ids(db, child.id) if child is not None else set()
     done = _done_skill_ids(db, child.id) if child is not None else set()
     items = []
     for skill in skills:
         fits = True if child is None else skill_fits_age(child.age, skill.age_min, skill.age_max)
-        if age_fit and child is not None and not fits:
+        if age_fit and child is not None and not fits and skill.created_by != current_user.id:
             continue
         item = skill_dict(skill)
         item["game_id"] = skill.game.id if skill.game else None

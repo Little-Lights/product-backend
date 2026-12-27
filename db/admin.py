@@ -54,7 +54,7 @@ class CategoryAdmin(BaseAdmin, model=Category):
 
 
 class SkillAdmin(BaseAdmin, model=Skill):
-    column_list = [Skill.id, Skill.category_id, Skill.title, Skill.age_min, Skill.age_max]
+    column_list = [Skill.id, Skill.category_id, Skill.title, Skill.age_min, Skill.age_max, Skill.created_by]
 
 
 class StepAdmin(BaseAdmin, model=Step):

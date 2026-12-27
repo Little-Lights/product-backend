@@ -35,6 +35,7 @@ def skill_dict(skill: Skill, with_steps: bool = False):
         "age_min": skill.age_min,
         "age_max": skill.age_max,
         "age_range": key_for_ages(skill.age_min, skill.age_max),
+        "created_by": skill.created_by,
         "step_count": len(skill.steps),
         "has_game": skill.game is not None,
     }
@@ -88,7 +89,16 @@ async def list_categories(
 ):
     require_verified(current_user)
     categories = db.query(Category).order_by(Category.name).all()
-    return {"categories": [category_dict(category) for category in categories]}
+    authored = db.query(Skill).filter(Skill.created_by == current_user.id).count()
+    rows = [{
+        "id": -1,
+        "name": "Authored Lessons",
+        "description": "Lessons you made in the studio.",
+        "thumbnail_url": None,
+        "skill_count": authored,
+    }]
+    rows.extend(category_dict(category) for category in categories)
+    return {"categories": rows}
 
 
 @router.get("/categories/{category_id}")
