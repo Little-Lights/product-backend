@@ -950,9 +950,10 @@
     }
 
     async function currentUser() {
-      const response = await fetch("/api/user/me");
-      if (!response.ok) return null;
-      return readJson(response);
+      const response = await fetch("/api/auth/user/me");
+      const body = await readJson(response);
+      if (!response.ok) return { ok: false, status: response.status, detail: body.detail || body.message || "" };
+      return { ok: true, body };
     }
 
     document.querySelector("#gate-send").onclick = async () => {
@@ -987,8 +988,8 @@
         return;
       }
       const me = await currentUser();
-      if (!me) {
-        document.querySelector("#gate-error").textContent = "Finish your profile in the app, then sign in here.";
+      if (!me.ok) {
+        document.querySelector("#gate-error").textContent = me.detail || "Signed in, but the studio could not load your account.";
         return;
       }
       showStudio();
@@ -1001,7 +1002,7 @@
     };
 
     currentUser().then((me) => {
-      if (me) showStudio();
+      if (me.ok) showStudio();
       else showGate("");
     }).catch(() => showGate(""));
   </script>
