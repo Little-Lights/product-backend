@@ -25,7 +25,8 @@
     p { line-height: 1.5; }
     .lead, .muted { color: var(--muted); }
     .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 22px; }
-    #fresh { white-space: nowrap; }
+    #fresh, #sign-out, #signed-in { white-space: nowrap; }
+    #signed-in { align-self: center; font-size: 14px; }
     .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
     .stepper button { background: white; color: var(--muted); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: left; }
     .stepper button strong { display: block; color: var(--ink); font-size: 14px; }
@@ -100,6 +101,7 @@
         <p class="lead">Upload a file, review the lesson, then save it. You can edit text or replace any picture or video.</p>
       </div>
       <div class="actions">
+        <span class="muted" id="signed-in"></span>
         <button type="button" id="sign-out" class="secondary">Sign out</button>
         <button type="button" id="fresh" class="secondary">Start a new lesson</button>
       </div>
@@ -937,10 +939,13 @@
       if (message) document.querySelector("#gate-error").textContent = message;
     }
 
-    function showStudio() {
+    function showStudio(me) {
       document.querySelector("#gate").hidden = true;
       document.querySelector("#studio-app").hidden = false;
       document.querySelector("#gate-error").textContent = "";
+      const name = (me && me.profile && me.profile.name) || "";
+      const email = (me && me.user && me.user.email) || "";
+      document.querySelector("#signed-in").textContent = name || email;
       showStage("upload");
       if (!opened) loadDrafts();
       else {
@@ -992,17 +997,18 @@
         document.querySelector("#gate-error").textContent = me.detail || "Signed in, but the studio could not load your account.";
         return;
       }
-      showStudio();
+      showStudio(me.body);
     };
 
     document.querySelector("#sign-out").onclick = async () => {
       await fetch("/api/auth/logout", { method: "POST" });
       localStorage.removeItem("studio_job");
+      document.querySelector("#signed-in").textContent = "";
       showGate("");
     };
 
     currentUser().then((me) => {
-      if (me.ok) showStudio();
+      if (me.ok) showStudio(me.body);
       else showGate("");
     }).catch(() => showGate(""));
   </script>
