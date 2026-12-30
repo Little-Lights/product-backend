@@ -1,0 +1,13 @@
+Your Little Lights PIN reset code
+
+Type this code in Little Lights to set a new child-mode PIN:
+
+{{code}}
+
+This code works for {{expires_minutes}} minutes.
+
+Didn't ask for this? You can ignore this email. The current PIN stays the same.
+
+--
+You got this email because {{to_email}} asked to reset a child-mode PIN.
+Sent by Little Lights, a calm place for families to care for a child together.

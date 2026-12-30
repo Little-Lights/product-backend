@@ -207,6 +207,7 @@ CHILD_TABLES = (
     "care_calm_plans", "care_journey_moments", "care_documents", "care_notes",
     "care_observations", "care_share_links",
     "care_conditions", "care_seizure_plans", "care_access_events",
+    "child_game_progress", "play_sessions", "answer_events",
 )
 
 

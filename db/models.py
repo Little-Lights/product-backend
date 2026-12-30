@@ -1091,3 +1091,106 @@ class UserConsent(Base):
 
     def __repr__(self):
         return f"UserConsent(user_id={self.user_id}, version={self.privacy_policy_version})"
+
+
+class GameTopic(Base):
+    __tablename__ = "game_topics"
+
+    slug = Column(String(80), primary_key=True)
+    name = Column(String(120), nullable=False)
+    sort_order = Column(Integer, nullable=False, default=0, server_default="0")
+    icon_url = Column(String(255), nullable=True)
+
+
+class LearnGame(Base):
+    __tablename__ = "learn_games"
+
+    slug = Column(String(80), primary_key=True)
+    topic_slug = Column(String(80), ForeignKey("game_topics.slug"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    short_description = Column(String(200), nullable=False, default="", server_default="")
+    kind = Column(String(20), nullable=False)
+    tile_url = Column(String(255), nullable=True)
+    sort_order = Column(Integer, nullable=False, default=0, server_default="0")
+    min_age = Column(Integer, nullable=True)
+    max_age = Column(Integer, nullable=True)
+    status = Column(String(20), nullable=False, default="coming_soon", server_default="coming_soon")
+    uses_lessons = Column(Boolean, nullable=False, default=False, server_default=false())
+    is_path = Column(Boolean, nullable=False, default=False, server_default=false())
+
+
+class LearnGameStop(Base):
+    __tablename__ = "learn_game_stops"
+    __table_args__ = (UniqueConstraint("game_slug", "index", name="uq_learn_game_stops_game_index"),)
+
+    id = Column(Integer, primary_key=True)
+    game_slug = Column(String(80), ForeignKey("learn_games.slug", ondelete="CASCADE"), nullable=False, index=True)
+    stop_index = Column("index", Integer, nullable=False)
+    slug = Column(String(80), nullable=False)
+    title = Column(String(120), nullable=False)
+    parent_description = Column(String(240), nullable=False, default="", server_default="")
+    levels = Column(Integer, nullable=False, default=3, server_default="3")
+    rules = Column(JSON, nullable=False, default=dict)
+
+
+class ChildGameProgress(Base):
+    __tablename__ = "child_game_progress"
+    __table_args__ = (UniqueConstraint("child_id", "game_slug", name="uq_child_game_progress_child_game"),)
+
+    id = Column(Integer, primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    game_slug = Column(String(80), ForeignKey("learn_games.slug", ondelete="CASCADE"), nullable=False)
+    current_stop = Column(Integer, nullable=False, default=1, server_default="1")
+    current_level = Column(Integer, nullable=False, default=1, server_default="1")
+    correct_streak = Column(Integer, nullable=False, default=0, server_default="0")
+    wrong_streak = Column(Integer, nullable=False, default=0, server_default="0")
+    completed_stops = Column(JSON, nullable=False, default=list)
+    last_played_at = Column(DateTime, nullable=True)
+
+
+class PlaySession(Base):
+    __tablename__ = "play_sessions"
+
+    id = Column(String(36), primary_key=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    started_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    game_slug = Column(String(80), ForeignKey("learn_games.slug", ondelete="SET NULL"), nullable=True)
+    lesson_id = Column(Integer, ForeignKey("skills.id", ondelete="SET NULL"), nullable=True)
+    mode = Column(String(20), nullable=False)
+    planned_minutes = Column(Integer, nullable=True)
+    tz = Column(String(64), nullable=True)
+    started_at = Column(DateTime, nullable=False, default=_now)
+    ended_at = Column(DateTime, nullable=True)
+    end_reason = Column(String(20), nullable=True)
+    stars_earned = Column(Integer, nullable=False, default=0, server_default="0")
+    answers_correct = Column(Integer, nullable=False, default=0, server_default="0")
+    answers_total = Column(Integer, nullable=False, default=0, server_default="0")
+    round_progress = Column(Integer, nullable=False, default=0, server_default="0")
+    start_stop = Column(Integer, nullable=True)
+    end_stop = Column(Integer, nullable=True)
+
+
+class AnswerEvent(Base):
+    __tablename__ = "answer_events"
+
+    id = Column(Integer, primary_key=True)
+    session_id = Column(String(36), ForeignKey("play_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    child_id = Column(Integer, ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_event_id = Column(String(64), nullable=False, unique=True)
+    question_key = Column(String(120), nullable=False)
+    stop_index = Column(Integer, nullable=False)
+    level = Column(Integer, nullable=False)
+    correct = Column(Boolean, nullable=False)
+    used_hint = Column(Boolean, nullable=False, default=False, server_default=false())
+    answered_at = Column(DateTime, nullable=False, default=_now)
+    stars = Column(Integer, nullable=False, default=0, server_default="0")
+    local_date = Column(Date, nullable=False, index=True)
+
+
+class LearnSettings(Base):
+    __tablename__ = "learn_settings"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    default_play_minutes = Column(Integer, nullable=False, default=15, server_default="15")
+    timezone = Column(String(64), nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=_now, onupdate=_now)
