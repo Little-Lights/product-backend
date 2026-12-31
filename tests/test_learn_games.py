@@ -140,7 +140,7 @@ def test_catalog_without_child(client, db):
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"stars_today", "topics"}
-    assert body["stars_today"] == {"earned": 0, "cap": 25, "balance": 0}
+    assert body["stars_today"] == {"earned": 0, "cap": 300, "balance": 0}
     maths = next(topic for topic in body["topics"] if topic["slug"] == "maths")
     game = next(item for item in maths["games"] if item["slug"] == "count-with-pip")
     assert set(game) == {
@@ -227,15 +227,15 @@ def test_daily_cap_partial_zero_and_new_day(client, db):
         correct=False,
         used_hint=False,
         answered_at=datetime.now(timezone.utc).replace(tzinfo=None),
-        stars=23,
+        stars=298,
         local_date=local_today("Asia/Kolkata"),
     ))
     prefs = db.query(CoinPrefs).filter(CoinPrefs.child_id == child.id).first()
     if prefs is None:
-        prefs = CoinPrefs(child_id=child.id, coins=23, auto_approve=False)
+        prefs = CoinPrefs(child_id=child.id, coins=298, auto_approve=False)
         db.add(prefs)
     else:
-        prefs.coins = 23
+        prefs.coins = 298
     db.commit()
     response = client.post(
         f"/api/play-sessions/{session_id}/events",
@@ -244,7 +244,7 @@ def test_daily_cap_partial_zero_and_new_day(client, db):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["stars_awarded"] == 2
-    assert body["stars_today"]["earned"] == 25
+    assert body["stars_today"]["earned"] == 300
     zero = client.post(
         f"/api/play-sessions/{session_id}/events",
         json={"events": [_event(correct=True)]},
