@@ -344,6 +344,7 @@ def test_author_can_edit_and_delete_published_game(client, db):
     assert saved.json()["status"] == "ready"
     assert saved.json()["generation"]["source"] == "local"
     assert saved.json()["draft"]["clues"]["apple"]
+    assert saved.json()["draft"]["age_range"] == "3-6"
     published = client.post(f"/studio/games/drafts/{draft_id}/publish", json={"scope": "personal"})
     assert published.status_code == 200, published.text
 
@@ -356,7 +357,8 @@ def test_author_can_edit_and_delete_published_game(client, db):
 
     catalog = client.get(f"/api/games/catalog?child_id={child.id}")
     authored = next(topic for topic in catalog.json()["topics"] if topic["slug"] == "authored-games")
-    assert any(game["name"] == "Apple clues" and game["slug"] == "guess" for game in authored["games"])
+    authored_card = next(game for game in authored["games"] if game["name"] == "Apple clues" and game["slug"] == "guess")
+    assert authored_card["short_description"].startswith("Ages 3-6.")
 
     edited = client.patch(
         f"/studio/games/published/{published_id}",

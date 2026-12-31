@@ -178,9 +178,15 @@ def games_catalog(
         game = games_by_slug.get(pack.game_slug)
         if game is None:
             continue
+        payload = pack.payload or {}
+        age_range = payload.get("age_range") or ""
+        if child is not None and child.age is not None and payload.get("age_min") is not None and payload.get("age_max") is not None:
+            if not (int(payload["age_min"]) <= int(child.age) <= int(payload["age_max"])):
+                continue
         card = game_card(db, game, child_key, day, zone, int(current_user.id))
         card["name"] = pack.title
-        card["short_description"] = pack.parent_description or game.short_description
+        description = pack.parent_description or game.short_description
+        card["short_description"] = f"Ages {age_range}. {description}" if age_range else description
         authored_games.append(card)
     topic_rows = [
         {

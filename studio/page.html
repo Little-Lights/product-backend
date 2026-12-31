@@ -427,6 +427,7 @@
           <p class="muted" id="game-review-game"></p>
           <p class="ok" id="game-review-generation"></p>
           <h3 id="game-review-title"></h3>
+          <p class="muted" id="game-review-age"></p>
           <p id="game-review-copy"></p>
           <div class="preview-list" id="game-clues"></div>
           <div class="preview-list" id="game-preview"></div>
@@ -1457,7 +1458,7 @@
       document.querySelector("#game-published-count").textContent = published.length ? published.length + " saved" : "";
       document.querySelector("#game-published-list").innerHTML = published.length
         ? published.map((row) => (
-          "<article class='lesson-card'><div class='body'><h3>" + escapeHtml(row.title) + "</h3><div class='meta'><span>" + escapeHtml(gameName(row.game_slug)) + "</span><span>" + escapeHtml(row.scope === "catalog" ? "Catalog" : "Your children") + "</span></div><p class='muted'>" + escapeHtml(row.parent_description || "") + "</p><div class='actions'><button type='button' data-edit-game='" + row.id + "'>Edit</button><button type='button' class='danger' data-remove-game='" + row.id + "'>Delete</button></div></div></article>"
+          "<article class='lesson-card'><div class='body'><h3>" + escapeHtml(row.title) + "</h3><div class='meta'><span>" + escapeHtml(gameName(row.game_slug)) + "</span><span>" + escapeHtml(row.scope === "catalog" ? "Catalog" : "Your children") + "</span>" + (row.draft && row.draft.age_range ? "<span>Ages " + escapeHtml(row.draft.age_range) + "</span>" : "") + "</div><p class='muted'>" + escapeHtml(row.parent_description || "") + "</p><div class='actions'><button type='button' data-edit-game='" + row.id + "'>Edit</button><button type='button' class='danger' data-remove-game='" + row.id + "'>Delete</button></div></div></article>"
         )).join("")
         : "<div class='empty'>Games you publish will land here. You can edit the title and details, or delete one you no longer want.</div>";
       document.querySelectorAll("[data-edit-game]").forEach((button) => {
@@ -1645,6 +1646,7 @@
       document.querySelector("#game-review-game").textContent = gameDraft ? gameName(gameDraft.game_slug) : "";
       document.querySelector("#game-review-generation").textContent = generation && generation.note ? generation.note : "";
       document.querySelector("#game-review-title").textContent = draft ? draft.title : "Draft";
+      document.querySelector("#game-review-age").textContent = draft && draft.age_range ? "Ages " + draft.age_range : "";
       document.querySelector("#game-review-copy").textContent = draft ? (draft.parent_description || "") : "";
       const clues = draft && draft.clues ? draft.clues : {};
       document.querySelector("#game-clues").innerHTML = Object.keys(clues).map((word) => (

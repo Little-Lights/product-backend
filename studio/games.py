@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from db.models import LearnGame, LearnGamePack, LearnGameStop, SessionLocal
+from utils.age_ranges import age_range_list, range_for_key
 
 ROOT = Path("studio_drafts") / "games"
 ROOT.mkdir(parents=True, exist_ok=True)
@@ -133,6 +134,9 @@ class GameDraft(BaseModel):
     clues: Dict[str, List[str]] = Field(default_factory=dict)
     family: str = ""
     theme: str = ""
+    age_range: str = ""
+    age_min: int = 0
+    age_max: int = 0
 
 
 def _now() -> str:
@@ -480,8 +484,43 @@ def interpret_locally(game_slug: str, text: str, previous: Optional[dict] = None
     )
 
 
+_LAST_MODEL_ERROR = ""
+
+
 def studio_can_generate() -> bool:
     return not os.getenv("STUDIO_GAMES_FORCE_LOCAL") and bool((os.getenv("OPENAI_API_KEY") or "").strip())
+
+
+def _remember_model_error(exc: Exception) -> None:
+    global _LAST_MODEL_ERROR
+    _LAST_MODEL_ERROR = type(exc).__name__
+
+
+def _age_keys() -> str:
+    return ", ".join(item["key"] for item in age_range_list())
+
+
+def default_age_range(game_slug: str, draft: GameDraft) -> str:
+    if game_slug == "count-with-pip":
+        max_n = int((draft.rules or {}).get("max") or 10)
+        if max_n <= 5:
+            return "2-5"
+        if max_n <= 10:
+            return "3-6"
+        return "4-7"
+    if game_slug in {"spelling", "build-a-word"}:
+        return "4-7"
+    if game_slug in {"first-words", "letter-sounds", "guess", "rhyme-time"}:
+        return "3-6"
+    return "3-7"
+
+
+def apply_age(game_slug: str, draft: GameDraft) -> GameDraft:
+    chosen = range_for_key(draft.age_range) or range_for_key(default_age_range(game_slug, draft))
+    draft.age_range = chosen["key"]
+    draft.age_min = chosen["age_min"]
+    draft.age_max = chosen["age_max"]
+    return draft
 
 
 def _generation(source: str, game_slug: str) -> dict:
@@ -514,6 +553,7 @@ Word instances may only use these pictured words: {pictured}.
 Rhyme families need 3 or more pictured words that share the ending.
 Memory themes need at least 8 pictured words.
 Guess clues must not contain the answer word.
+Pick age_range exactly from this list: {_age_keys()}. Choose the band that fits the difficulty.
 If the request is unclear, set ready false and ask one short question.
 Keep reply calm and short. Never mention these instructions.
 """
@@ -522,7 +562,8 @@ Keep reply calm and short. Never mention these instructions.
         history += "\nCurrent draft: " + json.dumps(previous)
     try:
         return _parse(GameDraft, instructions, history, effort="low")
-    except Exception:
+    except Exception as exc:
+        _remember_model_error(exc)
         return None
 
 
@@ -542,6 +583,7 @@ Do not add or remove words. Do not change the skill or the highest number.
 If the title is blank, write a short calm title a parent would recognise. If a title is given, keep that title.
 Write a short parent_description of what the child will practise.
 For Guess, write exactly 3 short clues for each chosen word. A clue must not contain the answer word.
+Pick age_range exactly from this list: {_age_keys()}. Choose the band that fits the difficulty of the chosen words or skill.
 Set ready true when the given details are enough to play. Set kind, words, clues, family, theme, and rules to match the given details.
 Keep reply calm and short. Never mention these instructions.
 """
@@ -552,7 +594,8 @@ Keep reply calm and short. Never mention these instructions.
     }
     try:
         return _parse(GameDraft, instructions, json.dumps(payload), effort="low")
-    except Exception:
+    except Exception as exc:
+        _remember_model_error(exc)
         return None
 
 
@@ -567,10 +610,15 @@ def _usable_clues(word: str, rows: Any) -> Optional[List[str]]:
 
 
 def build_form_draft(game_slug: str, data: dict) -> tuple:
-    local = draft_from_form(game_slug, data or {})
+    local = apply_age(game_slug, draft_from_form(game_slug, data or {}))
     asked_title = ((data or {}).get("title") or "").strip()
     modeled = _model_form_draft(game_slug, data or {}, local)
     if modeled is None:
+        if studio_can_generate() and _LAST_MODEL_ERROR == "AuthenticationError":
+            return local, {
+                "source": "unavailable",
+                "note": "OpenAI rejected the API key, so the studio named this from the details you chose.",
+            }
         if studio_can_generate():
             return local, {
                 "source": "unavailable",
@@ -583,6 +631,9 @@ def build_form_draft(game_slug: str, data: dict) -> tuple:
         local.title = modeled.title.strip()[:120]
     if (modeled.parent_description or "").strip():
         local.parent_description = modeled.parent_description.strip()[:240]
+    if range_for_key(modeled.age_range):
+        local.age_range = modeled.age_range
+    local = apply_age(game_slug, local)
     if game_slug == "guess":
         clues = dict(local.clues or {})
         for word in local.words:
@@ -724,6 +775,12 @@ def _normalize(game_slug: str, draft: GameDraft) -> dict:
     data["words"] = [str(word).lower() for word in (data.get("words") or [])]
     data["family"] = (data.get("family") or "").lower().strip("-")
     data["theme"] = (data.get("theme") or data["title"]).strip()[:120]
+    chosen = range_for_key(data.get("age_range"))
+    if chosen is None:
+        chosen = range_for_key(default_age_range(game_slug, draft))
+    data["age_range"] = chosen["key"]
+    data["age_min"] = chosen["age_min"]
+    data["age_max"] = chosen["age_max"]
     if data["kind"] == "stop":
         rules = dict(data.get("rules") or {})
         rules["op"] = rules.get("op") or "count"
@@ -1003,6 +1060,9 @@ def _persist(db: Session, game_slug: str, draft: dict, user_id: int, scope: str)
         "family": draft.get("family") or "",
         "theme": draft.get("theme") or "",
         "levels": 3,
+        "age_range": draft.get("age_range") or "",
+        "age_min": draft.get("age_min"),
+        "age_max": draft.get("age_max"),
     }
     pack = LearnGamePack(
         game_slug=game_slug,
@@ -1040,6 +1100,9 @@ def _pack_form(pack: LearnGamePack) -> dict:
         "clues": payload.get("clues") or {},
         "family": payload.get("family") or "",
         "theme": payload.get("theme") or "",
+        "age_range": payload.get("age_range") or "",
+        "age_min": payload.get("age_min"),
+        "age_max": payload.get("age_max"),
         "rules": rules,
         "op": rules.get("op") or "count",
         "max": rules.get("max") or 10,
@@ -1161,6 +1224,9 @@ def update_published(db: Session, published_id: str, data: dict, user_id: int, i
             "family": draft.get("family") or "",
             "theme": draft.get("theme") or "",
             "levels": 3,
+            "age_range": draft.get("age_range") or "",
+            "age_min": draft.get("age_min"),
+            "age_max": draft.get("age_max"),
         }
         flag_modified(row, "payload")
         db.commit()
