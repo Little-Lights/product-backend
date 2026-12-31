@@ -432,7 +432,8 @@ def test_learn_settings_and_game_detail(client, db):
     detail = client.get(f"/api/games/count-with-pip?child_id={child.id}")
     assert detail.status_code == 200
     body = detail.json()
-    assert set(body) == {"game", "stops", "progress"}
+    assert set(body) == {"game", "stops", "packs", "progress"}
+    assert body["packs"] == []
     assert len(body["stops"]) == 11
     missing = client.get("/api/games/does-not-exist")
     assert missing.status_code == 404

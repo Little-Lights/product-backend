@@ -25,6 +25,15 @@ from studio.engine import (
     start_job,
     update_lesson,
 )
+from studio.games import (
+    get_chat,
+    chat_owned_by,
+    list_chats,
+    list_studio_games,
+    publish_chat,
+    reply_to_chat,
+    start_chat,
+)
 from studio.publish import approve
 from utils.auth import get_current_user
 
@@ -319,3 +328,68 @@ async def job_media(job_id: str, name: str, current_user: User = Depends(_studio
     if path is None:
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path)
+
+
+class GameChatIn(BaseModel):
+    game_slug: str
+
+
+class GameChatMessageIn(BaseModel):
+    text: str
+
+
+class GamePublishIn(BaseModel):
+    scope: str = "personal"
+
+
+def _owned_chat(chat_id: str, user: User):
+    chat = get_chat(chat_id)
+    if chat is None or not chat_owned_by(chat, user.id, bool(user.is_admin)):
+        return None
+    return chat
+
+
+@router.get("/studio/games")
+async def studio_games(current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    return {
+        "is_admin": bool(current_user.is_admin),
+        "games": list_studio_games(db),
+        "chats": list_chats(current_user.id, bool(current_user.is_admin)),
+    }
+
+
+@router.post("/studio/games/chats")
+async def create_game_chat(data: GameChatIn, current_user: User = Depends(_studio_user)):
+    try:
+        return start_chat(data.game_slug, current_user.id)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/studio/games/chats/{chat_id}")
+async def read_game_chat(chat_id: str, current_user: User = Depends(_studio_user)):
+    chat = _owned_chat(chat_id, current_user)
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    from studio.games import _public
+    return _public(chat)
+
+
+@router.post("/studio/games/chats/{chat_id}/message")
+async def game_chat_message(chat_id: str, data: GameChatMessageIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(chat_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    try:
+        return reply_to_chat(chat_id, data.text)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/studio/games/chats/{chat_id}/publish")
+async def publish_game_chat(chat_id: str, data: GamePublishIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(chat_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    try:
+        return publish_chat(chat_id, current_user.id, bool(current_user.is_admin), data.scope)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

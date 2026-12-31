@@ -1,7 +1,7 @@
 """Play sessions for Learn > Games and lesson play that uses the same star rules."""
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.exc import IntegrityError
@@ -12,7 +12,6 @@ from db.models import (
     Child,
     ChildGameProgress,
     LearnGame,
-    LearnGameStop,
     PlaySession,
     Skill,
     User,
@@ -23,6 +22,7 @@ from schemas.games_catalog import PlaySessionEnd, PlaySessionEvents, PlaySession
 from utils.auth import get_current_user
 from utils.coins import grant_learn_game, prefs_for
 from utils.errors import error_response
+from utils.learn_game_live import PlayStop, stops_for_play
 from utils.stars import (
     ANSWER_STARS,
     LEARN_GAME_KIND,
@@ -99,13 +99,8 @@ def _progress_for(db: Session, child_id: int, game_slug: str) -> Any:
     return row
 
 
-def _stops(db: Session, game_slug: str) -> list:
-    return (
-        db.query(LearnGameStop)
-        .filter(LearnGameStop.game_slug == game_slug)
-        .order_by(LearnGameStop.stop_index)
-        .all()
-    )
+def _stops(db: Session, game_slug: str, owner_user_id: Optional[int] = None) -> list:
+    return [PlayStop(row) for row in stops_for_play(db, game_slug, owner_user_id)]
 
 
 def _stop_levels(stops: list, stop_index: int) -> int:
@@ -200,7 +195,7 @@ def _process_events(db: Session, current_user: Any, session_id: str, data: PlayS
     progress = None
     stops = []
     if session.game_slug:
-        stops = _stops(db, session.game_slug)
+        stops = _stops(db, session.game_slug, int(current_user.id))
     seen_in_batch = set()
     subject = ledger_subject(session.game_slug, session.lesson_id)
 
@@ -333,11 +328,8 @@ def _end_summary(db: Session, session: Any, child: Any) -> dict:
         game: Any = db.query(LearnGame).filter(LearnGame.slug == session.game_slug).first()
         game_name = game.name if game is not None else session.game_slug
         if end_stop is not None:
-            stop: Any = (
-                db.query(LearnGameStop)
-                .filter(LearnGameStop.game_slug == session.game_slug, LearnGameStop.stop_index == end_stop)
-                .first()
-            )
+            stops = _stops(db, session.game_slug, session.started_by)
+            stop = next((row for row in stops if row.stop_index == int(end_stop)), None)
             end_stop_title = stop.title if stop is not None else None
     elif session.lesson_id is not None:
         lesson: Any = db.query(Skill).filter(Skill.id == session.lesson_id).first()

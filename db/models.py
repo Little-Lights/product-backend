@@ -1133,6 +1133,24 @@ class LearnGameStop(Base):
     rules = Column(JSON, nullable=False, default=dict)
 
 
+class LearnGamePack(Base):
+    """Published game instances from the studio chat. Catalog packs are shared; personal packs belong to one grown-up."""
+
+    __tablename__ = "learn_game_packs"
+
+    id = Column(Integer, primary_key=True)
+    game_slug = Column(String(80), ForeignKey("learn_games.slug", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    slug = Column(String(80), nullable=False)
+    title = Column(String(120), nullable=False)
+    parent_description = Column(String(240), nullable=False, default="", server_default="")
+    payload = Column(JSON, nullable=False, default=dict)
+    status = Column(String(20), nullable=False, default="live", server_default="live")
+    scope = Column(String(20), nullable=False, default="catalog", server_default="catalog")
+    owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    created_at = Column(DateTime, nullable=False, default=_now)
+
+
 class ChildGameProgress(Base):
     __tablename__ = "child_game_progress"
     __table_args__ = (UniqueConstraint("child_id", "game_slug", name="uq_child_game_progress_child_game"),)

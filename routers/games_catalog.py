@@ -14,7 +14,6 @@ from db.models import (
     ChildGameProgress,
     GameTopic,
     LearnGame,
-    LearnGameStop,
     PlaySession,
     User,
     get_db,
@@ -22,6 +21,7 @@ from db.models import (
 from routers.child import require_access, require_verified
 from utils.auth import get_current_user
 from utils.errors import error_response
+from utils.learn_game_live import packs_for_play, stops_for_play
 from utils.stars import (
     how_doing,
     local_today,
@@ -56,15 +56,6 @@ def _game_or_none(db: Session, slug: str) -> Any:
     if game is None or game.status == "hidden":
         return None
     return game
-
-
-def _stops(db: Session, game_slug: str) -> List[Any]:
-    return (
-        db.query(LearnGameStop)
-        .filter(LearnGameStop.game_slug == game_slug)
-        .order_by(LearnGameStop.stop_index)
-        .all()
-    )
 
 
 def _progress_row(db: Session, child_id: int, game_slug: str) -> Any:
@@ -111,7 +102,7 @@ def _progress_label(game: Any, progress: Any, stops: List[Any]) -> Optional[str]
     if not game.is_path or progress is None:
         return None
     current = int(progress.current_stop or 1)
-    title = next((stop.title for stop in stops if stop.stop_index == current), None)
+    title = next((stop["title"] for stop in stops if stop["index"] == current), None)
     if title is None:
         return None
     return f"{title} · stop {current} of {len(stops)}"
@@ -123,9 +114,10 @@ def game_card(
     child_id: Optional[int],
     day,
     zone=None,
+    owner_user_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     progress = _progress_row(db, child_id, game.slug) if child_id is not None else None
-    stops = _stops(db, game.slug) if game.is_path else []
+    stops = stops_for_play(db, game.slug, owner_user_id) if game.is_path else []
     played_today = _played_today(db, child_id, game.slug, day, zone) if child_id is not None else False
     started = progress is not None
     return {
@@ -179,7 +171,7 @@ def games_catalog(
                 "slug": topic.slug,
                 "name": topic.name,
                 "icon_url": topic.icon_url,
-                "games": [game_card(db, game, child.id if child is not None else None, day, zone) for game in by_topic.get(topic.slug, [])],
+                "games": [game_card(db, game, child.id if child is not None else None, day, zone, int(current_user.id)) for game in by_topic.get(topic.slug, [])],
             }
             for topic in topics
         ],
@@ -206,21 +198,13 @@ def game_detail(
     zone = resolve_timezone(db, int(current_user.id), query_tz=tz)
     db.commit()
     day = local_today(zone)
-    stops = _stops(db, game.slug)
+    owner_id = int(current_user.id)
+    stops = stops_for_play(db, game.slug, owner_id)
     progress = _progress_row(db, child.id, game.slug) if child is not None else None
     return {
-        "game": game_card(db, game, child.id if child is not None else None, day, zone),
-        "stops": [
-            {
-                "index": stop.stop_index,
-                "slug": stop.slug,
-                "title": stop.title,
-                "parent_description": stop.parent_description,
-                "levels": stop.levels,
-                "rules": stop.rules or {},
-            }
-            for stop in stops
-        ],
+        "game": game_card(db, game, child.id if child is not None else None, day, zone, owner_id),
+        "stops": stops,
+        "packs": packs_for_play(db, game.slug, owner_id),
         "progress": progress_dict(progress),
     }
 
@@ -242,22 +226,22 @@ def game_path(
         return _no_game()
     resolve_timezone(db, int(current_user.id), query_tz=tz)
     db.commit()
-    stops = _stops(db, game.slug)
+    stops = stops_for_play(db, game.slug, int(current_user.id))
     progress = _progress_row(db, child.id, game.slug)
     current_stop = int(progress.current_stop or 1) if progress is not None else 1
     completed = {int(value) for value in ((progress.completed_stops if progress is not None else None) or [])}
-    current_row = next((stop for stop in stops if stop.stop_index == current_stop), stops[0] if stops else None)
+    current_row = next((stop for stop in stops if stop["index"] == current_stop), stops[0] if stops else None)
     path_stops = []
     for stop in stops:
-        if stop.stop_index in completed:
+        if stop["index"] in completed:
             state = "done"
-        elif stop.stop_index == current_stop:
+        elif stop["index"] == current_stop:
             state = "current"
-        elif stop.stop_index == current_stop + 1:
+        elif stop["index"] == current_stop + 1:
             state = "next"
         else:
             state = "later"
-        path_stops.append({"index": stop.stop_index, "title": stop.title, "state": state})
+        path_stops.append({"index": stop["index"], "title": stop["title"], "state": state})
     answers: Any = (
         db.query(AnswerEvent)
         .join(PlaySession, PlaySession.id == AnswerEvent.session_id)
@@ -273,9 +257,9 @@ def game_path(
         "done_count": len(completed),
         "stops": path_stops,
         "current": {
-            "index": current_row.stop_index if current_row is not None else 1,
-            "title": current_row.title if current_row is not None else game.name,
-            "learning_now": current_row.parent_description if current_row is not None else "",
+            "index": current_row["index"] if current_row is not None else 1,
+            "title": current_row["title"] if current_row is not None else game.name,
+            "learning_now": current_row["parent_description"] if current_row is not None else "",
             "how_doing": how_doing(answers),
         },
     }

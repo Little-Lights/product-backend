@@ -107,6 +107,18 @@
     .step-preview article { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: start; }
     .step-preview img { max-height: 72px; }
     #gate { max-width: 460px; margin: 8vh auto 0; }
+    .mode-tabs { display: flex; gap: 8px; margin: 0 0 16px; }
+    .mode-tabs button { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+    .mode-tabs button.current { background: var(--ink); color: white; border-color: var(--ink); }
+    .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .game-grid button { background: white; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; text-align: left; padding: 14px; }
+    .game-grid button.current { border-color: var(--accent); background: var(--accent-soft); }
+    .chat-log { display: grid; gap: 10px; max-height: 360px; overflow: auto; padding: 4px 0; }
+    .bubble { max-width: 85%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; }
+    .bubble.studio { background: var(--accent-soft); justify-self: start; }
+    .bubble.grown-up { background: #f3ece2; justify-self: end; }
+    .preview-list { display: grid; gap: 8px; }
+    .preview-list div { padding: 10px 12px; border-radius: 12px; background: #f7f1e8; }
     @media (max-width: 760px) {
       .stepper, .media, .check-grid, .edit-grid, .hero, .step-preview article { grid-template-columns: 1fr; }
       .top { align-items: flex-start; flex-direction: column; }
@@ -118,7 +130,7 @@
     <section id="gate" class="card">
       <p class="brand"><small>Little Lights</small></p>
       <h2>Sign in to the studio</h2>
-      <p class="muted">Use the same email as the app. Lessons you save show up in Authored Lessons, and you can edit or remove them here later.</p>
+      <p class="muted">Use the same email as the app. Lessons you save show up in Authored Lessons. Games chat adds new instances to Learn &gt; Games.</p>
       <label>Email</label>
       <input id="gate-email" type="email" autocomplete="email">
       <div id="gate-code-wrap" hidden>
@@ -135,8 +147,8 @@
     <div class="top">
       <div class="brand">
         <small>Little Lights studio</small>
-        <h1>Your lesson desk</h1>
-        <p class="lead">Make a lesson, keep drafts, and look after the ones you already published.</p>
+        <h1 id="desk-title">Your lesson desk</h1>
+        <p class="lead" id="desk-lead">Make a lesson, keep drafts, and look after the ones you already published.</p>
       </div>
       <div class="who">
         <span class="chip" id="signed-in"></span>
@@ -144,6 +156,11 @@
         <button type="button" id="sign-out" class="secondary">Sign out</button>
         <button type="button" id="fresh">New lesson</button>
       </div>
+    </div>
+
+    <div class="mode-tabs">
+      <button type="button" id="mode-lessons" class="current">Lessons</button>
+      <button type="button" id="mode-games">Games</button>
     </div>
 
     <div class="stepper" id="stepper" hidden>
@@ -316,6 +333,49 @@
       </div>
       <div class="card" id="check-steps"></div>
       <div class="card" id="check-game"></div>
+    </section>
+
+    <section id="games-desk" hidden>
+      <div class="hero">
+        <div class="card hero-create">
+          <h2>Add a game instance</h2>
+          <p class="muted">Pick a game, then chat. The studio drafts a stop or pack, checks it, and lets you review it before children see it.</p>
+        </div>
+        <div class="card">
+          <h2>On this desk</h2>
+          <p class="muted" id="games-summary">Loading games…</p>
+        </div>
+      </div>
+      <div class="section-head">
+        <h2>Games you can grow</h2>
+      </div>
+      <div class="game-grid" id="game-list"></div>
+      <div class="card" id="game-chat-card" hidden>
+        <h2 id="game-chat-title">Chat</h2>
+        <p class="muted" id="game-chat-help"></p>
+        <div class="chat-log" id="game-chat-log"></div>
+        <label>Your message</label>
+        <textarea id="game-chat-text" placeholder="Count apples up to 8"></textarea>
+        <div class="actions">
+          <button type="button" id="game-chat-send">Send</button>
+          <button type="button" id="game-chat-new" class="secondary">New chat</button>
+        </div>
+      </div>
+      <div class="card" id="game-review-card" hidden>
+        <h2>Review this instance</h2>
+        <p class="muted" id="game-review-title"></p>
+        <p id="game-review-copy"></p>
+        <div class="preview-list" id="game-preview"></div>
+        <p class="error" id="game-review-errors"></p>
+        <div class="actions">
+          <button type="button" id="game-publish-personal">Publish for my children</button>
+          <button type="button" id="game-publish-catalog" hidden>Publish to the catalog</button>
+        </div>
+      </div>
+      <div class="section-head">
+        <h2>Game chats</h2>
+      </div>
+      <div id="game-chat-list"></div>
     </section>
 
     <input id="replace-file" type="file" hidden>
@@ -1250,6 +1310,167 @@
       if (me.ok) showStudio(me.body);
       else showGate("");
     }).catch(() => showGate(""));
+  </script>
+  <script>
+    let gamesDesk = { is_admin: false, games: [], chats: [] };
+    let gameChat = null;
+    let selectedGame = "";
+    let deskMode = "lessons";
+
+    function lessonNodes() {
+      return ["stepper", "stage-home", "stage-upload", "stage-generate", "stage-review", "stage-edit", "stage-check", "footer"]
+        .map((id) => document.querySelector("#" + id))
+        .filter(Boolean);
+    }
+
+    function setDeskMode(mode) {
+      deskMode = mode;
+      document.querySelector("#mode-lessons").classList.toggle("current", mode === "lessons");
+      document.querySelector("#mode-games").classList.toggle("current", mode === "games");
+      document.querySelector("#games-desk").hidden = mode !== "games";
+      document.querySelector("#fresh").hidden = mode !== "lessons";
+      document.querySelector("#desk-title").textContent = mode === "games" ? "Your games desk" : "Your lesson desk";
+      document.querySelector("#desk-lead").textContent = mode === "games"
+        ? "Chat to add a stop or pack. The game engine checks it before children play."
+        : "Make a lesson, keep drafts, and look after the ones you already published.";
+      if (mode === "games") {
+        lessonNodes().forEach((node) => { node.hidden = true; });
+        loadGamesDesk();
+      } else {
+        document.querySelector("#games-desk").hidden = true;
+        document.querySelector("#stage-home").hidden = false;
+        ["stage-upload", "stage-generate", "stage-review", "stage-edit", "stage-check", "stepper", "footer"].forEach((id) => {
+          const node = document.querySelector("#" + id);
+          if (node) node.hidden = true;
+        });
+      }
+    }
+
+    async function loadGamesDesk() {
+      const response = await fetch("/studio/games");
+      const body = await response.json();
+      if (!response.ok) {
+        document.querySelector("#error").textContent = body.detail || "Could not load games";
+        return;
+      }
+      gamesDesk = body;
+      document.querySelector("#games-summary").textContent = gamesDesk.games.length + " games can take new instances. " + gamesDesk.chats.length + " chats on this desk.";
+      document.querySelector("#game-list").innerHTML = gamesDesk.games.map((game) => (
+        "<button type='button' data-game='" + game.slug + "' class='" + (selectedGame === game.slug ? "current" : "") + "'>" +
+        "<strong>" + game.name + "</strong><div class='muted'>" + game.help + "</div></button>"
+      )).join("");
+      document.querySelectorAll("#game-list [data-game]").forEach((button) => {
+        button.onclick = () => startGameChat(button.dataset.game);
+      });
+      document.querySelector("#game-chat-list").innerHTML = gamesDesk.chats.length
+        ? gamesDesk.chats.map((chat) => (
+          "<div class='draft-row'><button type='button' class='draft' data-chat='" + chat.id + "'><strong>" + chat.game_slug + "</strong><span>" + chat.status + "</span></button></div>"
+        )).join("")
+        : "<div class='empty'>No game chats yet.</div>";
+      document.querySelectorAll("[data-chat]").forEach((button) => {
+        button.onclick = () => openGameChat(button.dataset.chat);
+      });
+      document.querySelector("#game-publish-catalog").hidden = !gamesDesk.is_admin;
+    }
+
+    function renderGameChat() {
+      const card = document.querySelector("#game-chat-card");
+      const review = document.querySelector("#game-review-card");
+      if (!gameChat) {
+        card.hidden = true;
+        review.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      const game = gamesDesk.games.find((row) => row.slug === gameChat.game_slug);
+      document.querySelector("#game-chat-title").textContent = game ? game.name : gameChat.game_slug;
+      document.querySelector("#game-chat-help").textContent = game ? game.help : "";
+      document.querySelector("#game-chat-log").innerHTML = (gameChat.messages || []).map((row) => (
+        "<div class='bubble " + (row.role === "grown-up" ? "grown-up" : "studio") + "'>" + row.text + "</div>"
+      )).join("");
+      const draft = gameChat.draft;
+      review.hidden = !draft;
+      if (!draft) return;
+      document.querySelector("#game-review-title").textContent = draft.title || "Draft";
+      document.querySelector("#game-review-copy").textContent = draft.parent_description || "";
+      document.querySelector("#game-preview").innerHTML = (gameChat.preview || []).map((row) => (
+        "<div><strong>" + row.prompt + "</strong><div class='muted'>" + row.visual + " · answer " + row.answer + "</div></div>"
+      )).join("");
+      document.querySelector("#game-review-errors").textContent = (gameChat.errors || []).join(" ");
+      document.querySelector("#game-publish-personal").disabled = gameChat.status !== "ready";
+      document.querySelector("#game-publish-catalog").disabled = gameChat.status !== "ready";
+    }
+
+    async function startGameChat(slug) {
+      selectedGame = slug;
+      const response = await fetch("/studio/games/chats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game_slug: slug }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        document.querySelector("#error").textContent = body.detail || "Could not start that chat";
+        return;
+      }
+      gameChat = body;
+      document.querySelector("#error").textContent = "";
+      renderGameChat();
+      loadGamesDesk();
+    }
+
+    async function openGameChat(id) {
+      const response = await fetch("/studio/games/chats/" + id);
+      const body = await response.json();
+      if (!response.ok) {
+        document.querySelector("#error").textContent = body.detail || "Could not open that chat";
+        return;
+      }
+      gameChat = body;
+      selectedGame = body.game_slug;
+      renderGameChat();
+    }
+
+    document.querySelector("#mode-lessons").onclick = () => setDeskMode("lessons");
+    document.querySelector("#mode-games").onclick = () => setDeskMode("games");
+    document.querySelector("#game-chat-new").onclick = () => { if (selectedGame) startGameChat(selectedGame); };
+    document.querySelector("#game-chat-send").onclick = async () => {
+      if (!gameChat) return;
+      const text = document.querySelector("#game-chat-text").value.trim();
+      const response = await fetch("/studio/games/chats/" + gameChat.id + "/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        document.querySelector("#error").textContent = body.detail || "Could not send that message";
+        return;
+      }
+      gameChat = body;
+      document.querySelector("#game-chat-text").value = "";
+      document.querySelector("#error").textContent = "";
+      renderGameChat();
+    };
+    async function publishGame(scope) {
+      if (!gameChat) return;
+      const response = await fetch("/studio/games/chats/" + gameChat.id + "/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        document.querySelector("#error").textContent = body.detail || "Could not publish";
+        return;
+      }
+      gameChat = body;
+      document.querySelector("#notice").textContent = "Published. Children can play this instance now.";
+      renderGameChat();
+      loadGamesDesk();
+    }
+    document.querySelector("#game-publish-personal").onclick = () => publishGame("personal");
+    document.querySelector("#game-publish-catalog").onclick = () => publishGame("catalog");
   </script>
 </body>
 </html>
