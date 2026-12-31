@@ -27,15 +27,19 @@ from studio.engine import (
 )
 from studio.games import (
     _public,
+    delete_published,
     get_chat,
+    get_published,
     chat_owned_by,
     list_chats,
+    list_published,
     list_studio_games,
     publish_chat,
     reply_to_chat,
     save_form_draft,
     start_chat,
     studio_game_options,
+    update_published,
 )
 from studio.publish import approve
 from utils.auth import get_current_user
@@ -368,6 +372,7 @@ async def studio_games(current_user: User = Depends(_studio_user), db: Session =
         "games": list_studio_games(db),
         "drafts": list_chats(current_user.id, bool(current_user.is_admin)),
         "chats": list_chats(current_user.id, bool(current_user.is_admin)),
+        "published": list_published(db, current_user.id, bool(current_user.is_admin)),
         **studio_game_options(),
     }
 
@@ -442,3 +447,34 @@ async def publish_game_draft(draft_id: str, data: GamePublishIn, current_user: U
         return publish_chat(draft_id, current_user.id, bool(current_user.is_admin), data.scope)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/studio/games/published/{published_id}")
+async def read_published_game(published_id: str, current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    packed = get_published(db, published_id, current_user.id, bool(current_user.is_admin))
+    if packed is None:
+        raise HTTPException(status_code=404, detail="Published game not found")
+    return packed
+
+
+@router.patch("/studio/games/published/{published_id}")
+async def edit_published_game(
+    published_id: str,
+    data: GameFormIn,
+    current_user: User = Depends(_studio_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return update_published(db, published_id, data.model_dump(), current_user.id, bool(current_user.is_admin))
+    except ValueError as exc:
+        status = 404 if str(exc) == "Published game not found" else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.delete("/studio/games/published/{published_id}")
+async def remove_published_game(published_id: str, current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    try:
+        delete_published(db, published_id, current_user.id, bool(current_user.is_admin))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"deleted": True}

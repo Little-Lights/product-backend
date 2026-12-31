@@ -356,7 +356,7 @@
         <div class="hero">
           <div class="card hero-create">
             <h2>Add a game instance</h2>
-            <p class="muted">Pick a game, fill in the details, review the checked draft, then publish. The game engine checks every instance before children play.</p>
+            <p class="muted">Pick a game and the pictured words or Count skill. Leave the title blank and the studio will name it, write the parent line, and add Guess clues. Then you review and publish.</p>
             <div class="actions">
               <button type="button" id="games-home-create">Create an instance</button>
             </div>
@@ -370,6 +370,11 @@
           <h2>Games you can grow</h2>
         </div>
         <div class="game-grid" id="game-list"></div>
+        <div class="section-head">
+          <h2>Published games</h2>
+          <span class="muted" id="game-published-count"></span>
+        </div>
+        <div class="lesson-grid" id="game-published-list"></div>
         <div class="section-head">
           <h2>Drafts</h2>
         </div>
@@ -420,8 +425,10 @@
         <div class="card">
           <h2>Review this instance</h2>
           <p class="muted" id="game-review-game"></p>
+          <p class="ok" id="game-review-generation"></p>
           <h3 id="game-review-title"></h3>
           <p id="game-review-copy"></p>
+          <div class="preview-list" id="game-clues"></div>
           <div class="preview-list" id="game-preview"></div>
           <p class="error" id="game-review-errors"></p>
         </div>
@@ -437,6 +444,7 @@
             <button type="button" id="game-publish-personal">Publish for my children</button>
             <button type="button" id="game-publish-catalog" hidden>Publish to the catalog</button>
           </div>
+          <button type="button" id="game-save-changes" hidden>Save changes</button>
           <p class="ok" id="game-publish-done" hidden>Published. Children can play this instance now.</p>
         </div>
       </section>
@@ -1384,13 +1392,14 @@
     }).catch(() => showGate(""));
   </script>
   <script>
-    let gamesDesk = { is_admin: false, games: [], drafts: [], pictured_words: [], count_ops: [] };
+    let gamesDesk = { is_admin: false, games: [], drafts: [], published: [], pictured_words: [], count_ops: [] };
     let gameDraft = null;
     let selectedGame = "";
     let selectedOp = "count";
     let selectedWords = [];
     let gamesStage = "home";
     let deskMode = "lessons";
+    let editingPublished = null;
 
     function lessonNodes() {
       return ["stepper", "stage-home", "stage-upload", "stage-generate", "stage-review", "stage-edit", "stage-check", "footer"]
@@ -1411,7 +1420,7 @@
       document.querySelector("#games-fresh").hidden = mode !== "games";
       document.querySelector("#desk-title").textContent = mode === "games" ? "Your games desk" : "Your lesson desk";
       document.querySelector("#desk-lead").textContent = mode === "games"
-        ? "Add a stop or pack in four steps. The game engine checks it before children play."
+        ? "Add a stop or pack, then look after the ones you already published."
         : "Make a lesson, keep drafts, and look after the ones you already published.";
       if (mode === "games") {
         lessonNodes().forEach((node) => { node.hidden = true; });
@@ -1443,7 +1452,20 @@
       }
       gamesDesk = body;
       const drafts = (gamesDesk.drafts || gamesDesk.chats || []).filter((row) => row.status !== "published" && (row.draft || row.status === "ready"));
-      document.querySelector("#games-summary").textContent = gamesDesk.games.length + " games can take new instances. " + drafts.length + " drafts on this desk.";
+      const published = gamesDesk.published || [];
+      document.querySelector("#games-summary").textContent = published.length + " published · " + drafts.length + " draft" + (drafts.length === 1 ? "" : "s") + ". " + gamesDesk.games.length + " games can take new instances.";
+      document.querySelector("#game-published-count").textContent = published.length ? published.length + " saved" : "";
+      document.querySelector("#game-published-list").innerHTML = published.length
+        ? published.map((row) => (
+          "<article class='lesson-card'><div class='body'><h3>" + escapeHtml(row.title) + "</h3><div class='meta'><span>" + escapeHtml(gameName(row.game_slug)) + "</span><span>" + escapeHtml(row.scope === "catalog" ? "Catalog" : "Your children") + "</span></div><p class='muted'>" + escapeHtml(row.parent_description || "") + "</p><div class='actions'><button type='button' data-edit-game='" + row.id + "'>Edit</button><button type='button' class='danger' data-remove-game='" + row.id + "'>Delete</button></div></div></article>"
+        )).join("")
+        : "<div class='empty'>Games you publish will land here. You can edit the title and details, or delete one you no longer want.</div>";
+      document.querySelectorAll("[data-edit-game]").forEach((button) => {
+        button.onclick = () => openPublishedGame(button.dataset.editGame);
+      });
+      document.querySelectorAll("[data-remove-game]").forEach((button) => {
+        button.onclick = () => deletePublishedGame(button.dataset.removeGame);
+      });
       const gameButtons = (target) => {
         document.querySelector(target).innerHTML = gamesDesk.games.map((game) => (
           "<button type='button' data-game='" + game.slug + "' class='" + (selectedGame === game.slug ? "current" : "") + "'>" +
@@ -1619,9 +1641,15 @@
 
     function renderGameReview() {
       const draft = gameDraft && gameDraft.draft;
+      const generation = gameDraft && gameDraft.generation;
       document.querySelector("#game-review-game").textContent = gameDraft ? gameName(gameDraft.game_slug) : "";
+      document.querySelector("#game-review-generation").textContent = generation && generation.note ? generation.note : "";
       document.querySelector("#game-review-title").textContent = draft ? draft.title : "Draft";
       document.querySelector("#game-review-copy").textContent = draft ? (draft.parent_description || "") : "";
+      const clues = draft && draft.clues ? draft.clues : {};
+      document.querySelector("#game-clues").innerHTML = Object.keys(clues).map((word) => (
+        "<div><strong>" + escapeHtml(word) + "</strong><div class='muted'>" + escapeHtml((clues[word] || []).join(" · ")) + "</div></div>"
+      )).join("");
       document.querySelector("#game-preview").innerHTML = ((gameDraft && gameDraft.preview) || []).map((row) => (
         "<div><strong>" + escapeHtml(row.prompt) + "</strong><div class='muted'>" + escapeHtml(row.visual) + " · answer " + escapeHtml(row.answer) + "</div></div>"
       )).join("");
@@ -1633,14 +1661,19 @@
       const published = gameDraft && gameDraft.status === "published";
       document.querySelector("#game-publish-title").textContent = draft ? draft.title : "Draft";
       document.querySelector("#game-publish-copy").textContent = draft ? (draft.parent_description || "") : "";
-      document.querySelector("#game-publish-personal").hidden = published;
-      document.querySelector("#game-publish-catalog").hidden = published || !gamesDesk.is_admin;
+      document.querySelector("#game-publish-personal").hidden = published || !!editingPublished;
+      document.querySelector("#game-publish-catalog").hidden = published || !!editingPublished || !gamesDesk.is_admin;
+      document.querySelector("#game-save-changes").hidden = !editingPublished;
       document.querySelector("#game-publish-personal").disabled = !gameDraft || gameDraft.status !== "ready";
       document.querySelector("#game-publish-catalog").disabled = !gameDraft || gameDraft.status !== "ready";
       document.querySelector("#game-publish-done").hidden = !published;
+      document.querySelector("#game-publish-done").textContent = editingPublished
+        ? "Saved. Children can play the updated instance now."
+        : "Published. Children can play this instance now.";
     }
 
     async function ensureGameDraft() {
+      if (editingPublished) return true;
       if (gameDraft && gameDraft.game_slug === selectedGame && gameDraft.status !== "published") return true;
       const response = await fetch("/studio/games/drafts", {
         method: "POST",
@@ -1672,6 +1705,7 @@
     async function startGameFromHome(slug) {
       selectedGame = slug;
       gameDraft = null;
+      editingPublished = null;
       fillGameForm(null);
       showGamesStage("pick");
       chooseGame(slug);
@@ -1679,6 +1713,7 @@
 
     function startNewGameInstance() {
       gameDraft = null;
+      editingPublished = null;
       selectedGame = "";
       selectedWords = [];
       selectedOp = "count";
@@ -1689,7 +1724,34 @@
       loadGamesDesk();
     }
 
+    async function openPublishedGame(id) {
+      const response = await fetch("/studio/games/published/" + id);
+      const body = await response.json();
+      if (!response.ok) {
+        document.querySelector("#error").textContent = body.detail || "Could not open that game";
+        return;
+      }
+      editingPublished = body;
+      gameDraft = body;
+      selectedGame = body.game_slug;
+      fillGameForm(body.draft);
+      showGamesStage("details");
+    }
+
+    async function deletePublishedGame(id) {
+      if (!window.confirm("Delete this game instance? Children will no longer see it.")) return;
+      const response = await fetch("/studio/games/published/" + id, { method: "DELETE" });
+      const body = await response.json();
+      if (!response.ok) {
+        document.querySelector("#error").textContent = body.detail || "Could not delete that game";
+        return;
+      }
+      document.querySelector("#notice").textContent = "Deleted.";
+      loadGamesDesk();
+    }
+
     async function openGameDraft(id) {
+      editingPublished = null;
       const response = await fetch("/studio/games/drafts/" + id);
       const body = await response.json();
       if (!response.ok) {
@@ -1706,19 +1768,30 @@
 
     async function saveGameDetails() {
       if (!(await ensureGameDraft())) return false;
-      const response = await fetch("/studio/games/drafts/" + gameDraft.id, {
-        method: "PUT",
+      const nextButton = document.querySelector("#games-next");
+      const previousLabel = nextButton.textContent;
+      nextButton.disabled = true;
+      nextButton.textContent = "Writing…";
+      const url = editingPublished
+        ? "/studio/games/published/" + editingPublished.id
+        : "/studio/games/drafts/" + gameDraft.id;
+      const response = await fetch(url, {
+        method: editingPublished ? "PATCH" : "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(collectGameForm()),
       });
       const body = await response.json();
+      nextButton.disabled = false;
+      nextButton.textContent = previousLabel;
       if (!response.ok) {
         document.querySelector("#error").textContent = body.detail || "Could not check that instance";
         return false;
       }
       gameDraft = body;
+      if (editingPublished) editingPublished = body;
+      if (body.draft && body.draft.title) document.querySelector("#game-title").value = body.draft.title;
       document.querySelector("#error").textContent = "";
-      if (body.status !== "ready") {
+      if (body.status !== "ready" && body.status !== "published") {
         document.querySelector("#game-details-errors").textContent = (body.errors || []).join(" ") || "Fill in the details before review.";
         return false;
       }
@@ -1765,13 +1838,23 @@
         loadGamesDesk();
         return;
       }
-      if (gamesStage === "details") showGamesStage("pick");
+      if (gamesStage === "details") {
+        if (editingPublished) {
+          editingPublished = null;
+          gameDraft = null;
+          showGamesStage("home");
+          loadGamesDesk();
+          return;
+        }
+        showGamesStage("pick");
+      }
       else if (gamesStage === "review") showGamesStage("details");
       else if (gamesStage === "publish") showGamesStage(gameDraft && gameDraft.status === "published" ? "home" : "review");
     };
     document.querySelector("#games-keep").onclick = async () => {
       if (gamesStage === "details" && selectedGame) await saveGameDetails();
       gameDraft = null;
+      editingPublished = null;
       showGamesStage("home");
       loadGamesDesk();
     };
@@ -1791,7 +1874,7 @@
         return;
       }
       if (gamesStage === "review") {
-        if (!gameDraft || gameDraft.status !== "ready") {
+        if (!gameDraft || (gameDraft.status !== "ready" && !editingPublished)) {
           document.querySelector("#error").textContent = "Fix the details before publishing.";
           return;
         }
@@ -1800,6 +1883,12 @@
     };
     document.querySelector("#game-publish-personal").onclick = () => publishGame("personal");
     document.querySelector("#game-publish-catalog").onclick = () => publishGame("catalog");
+    document.querySelector("#game-save-changes").onclick = async () => {
+      if (!(await saveGameDetails())) return;
+      document.querySelector("#notice").textContent = "Saved. Children can play the updated instance now.";
+      document.querySelector("#game-publish-done").hidden = false;
+      loadGamesDesk();
+    };
   </script>
 </body>
 </html>

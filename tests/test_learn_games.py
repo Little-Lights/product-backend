@@ -151,8 +151,10 @@ def test_catalog_without_child(client, db):
     assert all(item["status"] == "live" for item in maths["games"])
     pictures = next(topic for topic in body["topics"] if topic["slug"] == "picture-world")
     assert all(item["status"] == "live" for item in pictures["games"])
-    live = [item for topic in body["topics"] for item in topic["games"] if item["status"] == "live"]
+    live = [item for topic in body["topics"] if topic["slug"] != "authored-games" for item in topic["games"] if item["status"] == "live"]
     assert len(live) == 34
+    authored = next(topic for topic in body["topics"] if topic["slug"] == "authored-games")
+    assert authored["name"] == "Authored Games"
     reading = next(topic for topic in body["topics"] if topic["slug"] == "reading-letters")
     assert all(item["status"] == "live" for item in reading["games"])
     guess = next(item for item in reading["games"] if item["slug"] == "guess")

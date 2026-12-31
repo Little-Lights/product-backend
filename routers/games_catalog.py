@@ -14,6 +14,7 @@ from db.models import (
     ChildGameProgress,
     GameTopic,
     LearnGame,
+    LearnGamePack,
     PlaySession,
     User,
     get_db,
@@ -164,17 +165,43 @@ def games_catalog(
     by_topic: Dict[str, List[Any]] = {}
     for game in games:
         by_topic.setdefault(game.topic_slug, []).append(game)
+    games_by_slug = {game.slug: game for game in games}
+    child_key = child.id if child is not None else None
+    authored_games: List[Dict[str, Any]] = []
+    packs = (
+        db.query(LearnGamePack)
+        .filter(LearnGamePack.status == "live", LearnGamePack.owner_user_id == int(current_user.id))
+        .order_by(LearnGamePack.id.desc())
+        .all()
+    )
+    for pack in packs:
+        game = games_by_slug.get(pack.game_slug)
+        if game is None:
+            continue
+        card = game_card(db, game, child_key, day, zone, int(current_user.id))
+        card["name"] = pack.title
+        card["short_description"] = pack.parent_description or game.short_description
+        authored_games.append(card)
+    topic_rows = [
+        {
+            "slug": "authored-games",
+            "name": "Authored Games",
+            "icon_url": None,
+            "games": authored_games,
+        }
+    ]
+    topic_rows.extend(
+        {
+            "slug": topic.slug,
+            "name": topic.name,
+            "icon_url": topic.icon_url,
+            "games": [game_card(db, game, child_key, day, zone, int(current_user.id)) for game in by_topic.get(topic.slug, [])],
+        }
+        for topic in topics
+    )
     return {
         "stars_today": stars,
-        "topics": [
-            {
-                "slug": topic.slug,
-                "name": topic.name,
-                "icon_url": topic.icon_url,
-                "games": [game_card(db, game, child.id if child is not None else None, day, zone, int(current_user.id)) for game in by_topic.get(topic.slug, [])],
-            }
-            for topic in topics
-        ],
+        "topics": topic_rows,
     }
 
 

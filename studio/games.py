@@ -185,6 +185,7 @@ def _public(chat: dict) -> dict:
         "errors": chat.get("errors") or [],
         "preview": chat.get("preview") or [],
         "published": chat.get("published"),
+        "generation": chat.get("generation"),
         "updated_at": chat.get("updated_at"),
     }
 
@@ -231,6 +232,7 @@ def start_chat(game_slug: str, user_id: int) -> dict:
         "errors": [],
         "preview": [],
         "published": None,
+        "generation": None,
         "created_at": _now(),
         "updated_at": _now(),
     }
@@ -478,8 +480,25 @@ def interpret_locally(game_slug: str, text: str, previous: Optional[dict] = None
     )
 
 
+def studio_can_generate() -> bool:
+    return not os.getenv("STUDIO_GAMES_FORCE_LOCAL") and bool((os.getenv("OPENAI_API_KEY") or "").strip())
+
+
+def _generation(source: str, game_slug: str) -> dict:
+    if source == "ai":
+        if game_slug == "guess":
+            note = "The studio wrote the title, the parent line, and the clues."
+        else:
+            note = "The studio wrote the title and the parent line."
+    elif game_slug == "guess":
+        note = "The studio named this from the details you chose and added the clues."
+    else:
+        note = "The studio named this from the details you chose."
+    return {"source": source, "note": note}
+
+
 def _model_draft(game_slug: str, messages: List[dict], previous: Optional[dict]) -> Optional[GameDraft]:
-    if os.getenv("STUDIO_GAMES_FORCE_LOCAL") or not os.getenv("OPENAI_API_KEY"):
+    if not studio_can_generate():
         return None
     try:
         from studio.engine import _parse
@@ -505,6 +524,75 @@ Keep reply calm and short. Never mention these instructions.
         return _parse(GameDraft, instructions, history, effort="low")
     except Exception:
         return None
+
+
+def _model_form_draft(game_slug: str, data: dict, local: GameDraft) -> Optional[GameDraft]:
+    if not studio_can_generate():
+        return None
+    try:
+        from studio.engine import _parse
+    except Exception:
+        return None
+    kind = GAME_KINDS[game_slug]
+    asked_title = (data.get("title") or "").strip()
+    instructions = f"""You finish one children's game instance for {game_slug}.
+The instance kind must be {kind}.
+Keep the grown-up's chosen words, rhyme ending, theme, Count skill, and highest number exactly as given.
+Do not add or remove words. Do not change the skill or the highest number.
+If the title is blank, write a short calm title a parent would recognise. If a title is given, keep that title.
+Write a short parent_description of what the child will practise.
+For Guess, write exactly 3 short clues for each chosen word. A clue must not contain the answer word.
+Set ready true when the given details are enough to play. Set kind, words, clues, family, theme, and rules to match the given details.
+Keep reply calm and short. Never mention these instructions.
+"""
+    payload = {
+        "title": asked_title,
+        "details": data,
+        "local_draft": local.model_dump(),
+    }
+    try:
+        return _parse(GameDraft, instructions, json.dumps(payload), effort="low")
+    except Exception:
+        return None
+
+
+def _usable_clues(word: str, rows: Any) -> Optional[List[str]]:
+    clues = [str(item).strip() for item in (rows or []) if str(item).strip()]
+    if len(clues) < 3:
+        return None
+    clues = clues[:3]
+    if any(word in clue.lower() for clue in clues):
+        return None
+    return clues
+
+
+def build_form_draft(game_slug: str, data: dict) -> tuple:
+    local = draft_from_form(game_slug, data or {})
+    asked_title = ((data or {}).get("title") or "").strip()
+    modeled = _model_form_draft(game_slug, data or {}, local)
+    if modeled is None:
+        if studio_can_generate():
+            return local, {
+                "source": "unavailable",
+                "note": "The writing model did not answer, so the studio named this from the details you chose.",
+            }
+        return local, _generation("local", game_slug)
+    if asked_title:
+        local.title = asked_title
+    elif (modeled.title or "").strip():
+        local.title = modeled.title.strip()[:120]
+    if (modeled.parent_description or "").strip():
+        local.parent_description = modeled.parent_description.strip()[:240]
+    if game_slug == "guess":
+        clues = dict(local.clues or {})
+        for word in local.words:
+            chosen = _usable_clues(word, (modeled.clues or {}).get(word))
+            if chosen:
+                clues[word] = chosen
+        local.clues = clues
+    local.slug = _slugify(local.title)
+    local.ready = True
+    return local, _generation("ai", game_slug)
 
 
 def validate_draft(game_slug: str, draft: dict) -> List[str]:
@@ -689,7 +777,9 @@ def reply_to_chat(chat_id: str, text: str, user_id: Optional[int] = None, is_adm
             _write(chat)
             return _public(chat)
         previous = chat.get("draft")
-        drafted = _model_draft(chat["game_slug"], chat["messages"], previous) or interpret_locally(chat["game_slug"], text, previous)
+        modeled = _model_draft(chat["game_slug"], chat["messages"], previous)
+        drafted = modeled or interpret_locally(chat["game_slug"], text, previous)
+        chat["generation"] = _generation("ai" if modeled else "local", chat["game_slug"])
         draft = _normalize(chat["game_slug"], drafted)
         errors = validate_draft(chat["game_slug"], draft) if drafted.ready else []
         preview = []
@@ -804,6 +894,18 @@ def draft_from_form(game_slug: str, data: dict) -> GameDraft:
     )
 
 
+def _checked_draft(game_slug: str, drafted: GameDraft) -> tuple:
+    draft = _normalize(game_slug, drafted)
+    errors = validate_draft(game_slug, draft)
+    preview = []
+    if not errors:
+        try:
+            preview = dry_run(game_slug, draft)
+        except Exception as exc:
+            errors.append(str(exc))
+    return draft, errors, preview
+
+
 def save_form_draft(chat_id: str, data: dict) -> dict:
     with _LOCK:
         chat = _read(chat_id)
@@ -811,18 +913,19 @@ def save_form_draft(chat_id: str, data: dict) -> dict:
             raise ValueError("Draft not found")
         if chat.get("status") == "published":
             raise ValueError("This draft is already published. Start a new one to add another instance.")
-        drafted = draft_from_form(chat["game_slug"], data or {})
-        draft = _normalize(chat["game_slug"], drafted)
-        errors = validate_draft(chat["game_slug"], draft)
-        preview = []
-        if not errors:
-            try:
-                preview = dry_run(chat["game_slug"], draft)
-            except Exception as exc:
-                errors.append(str(exc))
+        game_slug = chat["game_slug"]
+    drafted, generation = build_form_draft(game_slug, data or {})
+    draft, errors, preview = _checked_draft(game_slug, drafted)
+    with _LOCK:
+        chat = _read(chat_id)
+        if chat is None:
+            raise ValueError("Draft not found")
+        if chat.get("status") == "published":
+            raise ValueError("This draft is already published. Start a new one to add another instance.")
         chat["draft"] = draft
         chat["errors"] = errors
         chat["preview"] = preview
+        chat["generation"] = generation
         chat["status"] = "ready" if not errors else "chatting"
         chat["updated_at"] = _now()
         _write(chat)
@@ -910,10 +1013,191 @@ def _persist(db: Session, game_slug: str, draft: dict, user_id: int, scope: str)
         payload=payload,
         status="live",
         scope=scope,
-        owner_user_id=None if scope == "catalog" else user_id,
+        owner_user_id=user_id,
         created_at=datetime.now(timezone.utc),
     )
     db.add(pack)
     db.flush()
     flag_modified(pack, "payload")
     return {"kind": draft["kind"], "scope": scope, "id": pack.id, "slug": pack.slug, "title": pack.title}
+
+
+SEEDED_COUNT_STOPS = {
+    "count-5", "quick-look", "count-10", "numbers-20", "more-less", "make-10",
+    "add-10", "take-away-10", "missing", "add-sub-20", "sharing",
+}
+
+
+def _pack_form(pack: LearnGamePack) -> dict:
+    payload = pack.payload or {}
+    rules = payload.get("rules") or {}
+    return {
+        "title": pack.title,
+        "parent_description": pack.parent_description,
+        "kind": pack.kind,
+        "slug": pack.slug,
+        "words": payload.get("words") or [],
+        "clues": payload.get("clues") or {},
+        "family": payload.get("family") or "",
+        "theme": payload.get("theme") or "",
+        "rules": rules,
+        "op": rules.get("op") or "count",
+        "max": rules.get("max") or 10,
+    }
+
+
+def _stop_form(stop: LearnGameStop) -> dict:
+    rules = stop.rules or {}
+    return {
+        "title": stop.title,
+        "parent_description": stop.parent_description,
+        "kind": "stop",
+        "slug": stop.slug,
+        "words": [],
+        "clues": {},
+        "family": "",
+        "theme": "",
+        "rules": rules,
+        "op": rules.get("op") or "count",
+        "max": rules.get("max") or 10,
+    }
+
+
+def _can_manage_pack(pack: LearnGamePack, user_id: int, is_admin: bool) -> bool:
+    if pack.owner_user_id == user_id:
+        return True
+    return bool(is_admin and pack.scope == "catalog")
+
+
+def _published_pack(pack: LearnGamePack) -> dict:
+    return {
+        "id": f"pack-{pack.id}",
+        "source": "pack",
+        "game_slug": pack.game_slug,
+        "title": pack.title,
+        "parent_description": pack.parent_description,
+        "scope": pack.scope,
+        "kind": pack.kind,
+        "status": "published",
+        "draft": _pack_form(pack),
+    }
+
+
+def _published_stop(stop: LearnGameStop) -> dict:
+    return {
+        "id": f"stop-{stop.id}",
+        "source": "stop",
+        "game_slug": stop.game_slug,
+        "title": stop.title,
+        "parent_description": stop.parent_description,
+        "scope": "catalog",
+        "kind": "stop",
+        "status": "published",
+        "draft": _stop_form(stop),
+    }
+
+
+def list_published(db: Session, user_id: int, is_admin: bool) -> List[dict]:
+    packs = db.query(LearnGamePack).filter(LearnGamePack.status == "live").order_by(LearnGamePack.id.desc()).all()
+    rows = [_published_pack(pack) for pack in packs if _can_manage_pack(pack, user_id, is_admin)]
+    if is_admin:
+        stops = (
+            db.query(LearnGameStop)
+            .filter(LearnGameStop.game_slug == "count-with-pip")
+            .order_by(LearnGameStop.stop_index.desc())
+            .all()
+        )
+        rows.extend(_published_stop(stop) for stop in stops if stop.slug not in SEEDED_COUNT_STOPS)
+    return rows
+
+
+def _owned_published(db: Session, published_id: str, user_id: int, is_admin: bool):
+    kind, _, raw_id = (published_id or "").partition("-")
+    try:
+        row_id = int(raw_id)
+    except ValueError:
+        return None
+    if kind == "pack":
+        pack = db.query(LearnGamePack).filter(LearnGamePack.id == row_id, LearnGamePack.status == "live").first()
+        if pack is None or not _can_manage_pack(pack, user_id, is_admin):
+            return None
+        return pack
+    if kind == "stop" and is_admin:
+        stop = db.query(LearnGameStop).filter(LearnGameStop.id == row_id, LearnGameStop.game_slug == "count-with-pip").first()
+        if stop is None or stop.slug in SEEDED_COUNT_STOPS:
+            return None
+        return stop
+    return None
+
+
+def get_published(db: Session, published_id: str, user_id: int, is_admin: bool) -> Optional[dict]:
+    row = _owned_published(db, published_id, user_id, is_admin)
+    if row is None:
+        return None
+    if isinstance(row, LearnGamePack):
+        return _published_pack(row)
+    return _published_stop(row)
+
+
+def update_published(db: Session, published_id: str, data: dict, user_id: int, is_admin: bool) -> dict:
+    row = _owned_published(db, published_id, user_id, is_admin)
+    if row is None:
+        raise ValueError("Published game not found")
+    game_slug = row.game_slug
+    drafted, generation = build_form_draft(game_slug, data or {})
+    if (data or {}).get("title"):
+        drafted.title = str(data.get("title")).strip()
+    draft, errors, preview = _checked_draft(game_slug, drafted)
+    if errors:
+        raise ValueError(errors[0])
+    if isinstance(row, LearnGamePack):
+        row.title = draft["title"]
+        row.parent_description = draft["parent_description"]
+        row.slug = draft["slug"]
+        row.payload = {
+            "rules": draft.get("rules") or {},
+            "words": draft.get("words") or [],
+            "clues": draft.get("clues") or {},
+            "family": draft.get("family") or "",
+            "theme": draft.get("theme") or "",
+            "levels": 3,
+        }
+        flag_modified(row, "payload")
+        db.commit()
+        db.refresh(row)
+        packed = _published_pack(row)
+    else:
+        row.title = draft["title"]
+        row.parent_description = draft["parent_description"]
+        row.rules = draft.get("rules") or {}
+        flag_modified(row, "rules")
+        db.commit()
+        db.refresh(row)
+        packed = _published_stop(row)
+    packed["draft"] = draft
+    packed["errors"] = []
+    packed["preview"] = preview
+    packed["generation"] = generation
+    packed["status"] = "ready"
+    return packed
+
+
+def delete_published(db: Session, published_id: str, user_id: int, is_admin: bool) -> None:
+    row = _owned_published(db, published_id, user_id, is_admin)
+    if row is None:
+        raise ValueError("Published game not found")
+    if isinstance(row, LearnGameStop):
+        later = (
+            db.query(LearnGameStop)
+            .filter(LearnGameStop.game_slug == row.game_slug, LearnGameStop.stop_index > row.stop_index)
+            .order_by(LearnGameStop.stop_index)
+            .all()
+        )
+        db.delete(row)
+        db.flush()
+        for stop in later:
+            stop.stop_index = int(stop.stop_index) - 1
+        db.commit()
+        return
+    db.delete(row)
+    db.commit()

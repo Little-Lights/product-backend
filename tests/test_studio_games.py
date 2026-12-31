@@ -195,6 +195,7 @@ def test_studio_page_uses_game_steps_not_chat(client):
     assert "2. Details" in html
     assert "3. Review" in html
     assert "4. Publish" in html
+    assert "Published games" in html
     assert "Your message" not in html
     assert "game-chat-text" not in html
 
@@ -294,4 +295,96 @@ def test_spelling_form_and_bad_rhyme_are_checked(client, db):
     bad = client.put(f"/studio/games/drafts/{rhyme_id}", json={"family": "at", "words": ["cat", "hat"]})
     assert bad.json()["status"] != "ready"
     assert bad.json()["errors"]
+    _cleanup(db)
+
+
+def test_guess_form_shows_studio_writing(client, db, monkeypatch):
+    _cleanup(db)
+    email = f"parent-guess-{uuid4().hex[:8]}@example.com"
+    user = _user(db, email)
+    _login(client, email)
+
+    def fake_model(game_slug, data, local):
+        from studio.games import GameDraft
+        return GameDraft(
+            ready=True,
+            kind="words",
+            title="Apple picnic",
+            parent_description="Guess the pictured apple from the clues.",
+            words=list(local.words),
+            clues={"apple": ["I grow on a tree", "I can be red or green", "You can bake me in a pie"]},
+        )
+
+    monkeypatch.setattr("studio.games._model_form_draft", fake_model)
+    draft = client.post("/studio/games/drafts", json={"game_slug": "guess"})
+    draft_id = draft.json()["id"]
+    saved = client.put(f"/studio/games/drafts/{draft_id}", json={"words": ["apple"]})
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["status"] == "ready"
+    assert body["draft"]["title"] == "Apple picnic"
+    assert body["draft"]["parent_description"] == "Guess the pictured apple from the clues."
+    assert body["draft"]["clues"]["apple"][0] == "I grow on a tree"
+    assert body["generation"]["source"] == "ai"
+    assert "clues" in body["generation"]["note"]
+    _ = user
+    _cleanup(db)
+
+
+def test_author_can_edit_and_delete_published_game(client, db):
+    _cleanup(db)
+    email = f"parent-authored-{uuid4().hex[:8]}@example.com"
+    user = _user(db, email)
+    child = _child(db, user)
+    _login(client, email)
+
+    draft = client.post("/studio/games/drafts", json={"game_slug": "guess"})
+    draft_id = draft.json()["id"]
+    saved = client.put(f"/studio/games/drafts/{draft_id}", json={"words": ["apple"], "title": "Apple clues"})
+    assert saved.json()["status"] == "ready"
+    assert saved.json()["generation"]["source"] == "local"
+    assert saved.json()["draft"]["clues"]["apple"]
+    published = client.post(f"/studio/games/drafts/{draft_id}/publish", json={"scope": "personal"})
+    assert published.status_code == 200, published.text
+
+    desk = client.get("/studio/games")
+    assert desk.status_code == 200
+    rows = desk.json()["published"]
+    assert len(rows) == 1
+    assert rows[0]["title"] == "Apple clues"
+    published_id = rows[0]["id"]
+
+    catalog = client.get(f"/api/games/catalog?child_id={child.id}")
+    authored = next(topic for topic in catalog.json()["topics"] if topic["slug"] == "authored-games")
+    assert any(game["name"] == "Apple clues" and game["slug"] == "guess" for game in authored["games"])
+
+    edited = client.patch(
+        f"/studio/games/published/{published_id}",
+        json={"words": ["apple", "pear"], "title": "Fruit clues"},
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["title"] == "Fruit clues"
+    detail = client.get(f"/api/games/guess?child_id={child.id}")
+    packs = detail.json()["packs"]
+    assert any(pack["title"] == "Fruit clues" and "pear" in pack["payload"]["words"] for pack in packs)
+
+    other = f"other-authored-{uuid4().hex[:8]}@example.com"
+    _user(db, other)
+    _login(client, other)
+    hidden = client.get("/studio/games")
+    assert hidden.json()["published"] == []
+    denied = client.patch(f"/studio/games/published/{published_id}", json={"title": "Stolen", "words": ["apple"]})
+    assert denied.status_code == 404
+    other_catalog = client.get("/api/games/catalog")
+    other_authored = next(topic for topic in other_catalog.json()["topics"] if topic["slug"] == "authored-games")
+    assert other_authored["games"] == []
+
+    _login(client, email)
+    removed = client.delete(f"/studio/games/published/{published_id}")
+    assert removed.status_code == 200, removed.text
+    desk = client.get("/studio/games")
+    assert desk.json()["published"] == []
+    detail = client.get(f"/api/games/guess?child_id={child.id}")
+    assert detail.json()["packs"] == []
+    _ = user
     _cleanup(db)
