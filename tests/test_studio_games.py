@@ -145,6 +145,39 @@ def test_spelling_pack_and_bad_rhyme_are_checked(client, db):
     _cleanup(db)
 
 
+def test_spelling_chat_rejects_count_request_and_publishes_on_do_it(client, db):
+    _cleanup(db)
+    email = f"parent-spell-{uuid4().hex[:8]}@example.com"
+    user = _user(db, email)
+    child = _child(db, user)
+    _login(client, email)
+
+    chat = client.post("/studio/games/chats", json={"game_slug": "spelling"})
+    chat_id = chat.json()["id"]
+
+    wrong = client.post(f"/studio/games/chats/{chat_id}/message", json={"text": "Count pineapple upto 12"})
+    assert wrong.status_code == 200, wrong.text
+    wrong_body = wrong.json()
+    assert wrong_body["status"] != "ready"
+    reply = wrong_body["messages"][-1]["text"].lower()
+    assert "pineapple" in reply
+    assert "count with pip" in reply
+    assert "name pictured words" not in reply
+
+    tree = client.post(f"/studio/games/chats/{chat_id}/message", json={"text": "Tree"})
+    assert tree.json()["status"] == "ready"
+    assert tree.json()["draft"]["words"] == ["tree"]
+    assert tree.json()["preview"]
+
+    done = client.post(f"/studio/games/chats/{chat_id}/message", json={"text": "do it"})
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "published"
+    detail = client.get(f"/api/games/spelling?child_id={child.id}")
+    packs = detail.json()["packs"]
+    assert any("tree" in (pack.get("payload") or {}).get("words", []) for pack in packs)
+    _cleanup(db)
+
+
 def test_unknown_game_chat_is_rejected(client, db):
     email = f"parent-bad-{uuid4().hex[:8]}@example.com"
     _user(db, email)
@@ -152,3 +185,113 @@ def test_unknown_game_chat_is_rejected(client, db):
     response = client.post("/studio/games/chats", json={"game_slug": "pips-maze"})
     assert response.status_code == 400
     _ = PASSWORD
+
+
+def test_studio_page_uses_game_steps_not_chat(client):
+    page = client.get("/studio")
+    assert page.status_code == 200
+    html = page.text
+    assert "1. Pick" in html
+    assert "2. Details" in html
+    assert "3. Review" in html
+    assert "4. Publish" in html
+    assert "Your message" not in html
+    assert "game-chat-text" not in html
+
+
+def test_count_form_publishes_catalog_stop(client, db):
+    _cleanup(db)
+    email = f"admin-form-{uuid4().hex[:8]}@example.com"
+    admin = _admin(db, email)
+    child = _child(db, admin)
+    _login(client, email)
+
+    desk = client.get("/studio/games")
+    assert desk.status_code == 200
+    body = desk.json()
+    assert body["pictured_words"]
+    assert any(op["id"] == "count" for op in body["count_ops"])
+
+    draft = client.post("/studio/games/drafts", json={"game_slug": "count-with-pip"})
+    assert draft.status_code == 200, draft.text
+    draft_id = draft.json()["id"]
+
+    saved = client.put(
+        f"/studio/games/drafts/{draft_id}",
+        json={"op": "count", "max": 8, "title": "Count to 8"},
+    )
+    assert saved.status_code == 200, saved.text
+    saved_body = saved.json()
+    assert saved_body["status"] == "ready"
+    assert saved_body["draft"]["kind"] == "stop"
+    assert saved_body["draft"]["rules"]["op"] == "count"
+    assert saved_body["draft"]["rules"]["max"] == 8
+    assert saved_body["preview"]
+
+    published = client.post(f"/studio/games/drafts/{draft_id}/publish", json={"scope": "catalog"})
+    assert published.status_code == 200, published.text
+    assert published.json()["published"]["index"] == 12
+
+    detail = client.get(f"/api/games/count-with-pip?child_id={child.id}")
+    assert detail.status_code == 200
+    stops = detail.json()["stops"]
+    assert len(stops) == 12
+    assert stops[-1]["rules"]["max"] == 8
+    _cleanup(db)
+
+
+def test_parent_form_cannot_publish_catalog_but_can_publish_personal(client, db):
+    _cleanup(db)
+    email = f"parent-form-{uuid4().hex[:8]}@example.com"
+    user = _user(db, email)
+    child = _child(db, user)
+    _login(client, email)
+
+    draft = client.post("/studio/games/drafts", json={"game_slug": "count-with-pip"})
+    draft_id = draft.json()["id"]
+    saved = client.put(f"/studio/games/drafts/{draft_id}", json={"op": "add", "max": 6})
+    assert saved.json()["status"] == "ready"
+    assert saved.json()["draft"]["rules"]["op"] == "add"
+
+    denied = client.post(f"/studio/games/drafts/{draft_id}/publish", json={"scope": "catalog"})
+    assert denied.status_code == 400
+
+    published = client.post(f"/studio/games/drafts/{draft_id}/publish", json={"scope": "personal"})
+    assert published.status_code == 200, published.text
+
+    detail = client.get(f"/api/games/count-with-pip?child_id={child.id}")
+    stops = detail.json()["stops"]
+    assert len(stops) == 12
+    assert stops[-1]["rules"]["op"] == "add"
+    catalog_stops = db.query(LearnGameStop).filter(LearnGameStop.game_slug == "count-with-pip").count()
+    assert catalog_stops == 11
+    _cleanup(db)
+
+
+def test_spelling_form_and_bad_rhyme_are_checked(client, db):
+    _cleanup(db)
+    email = f"admin-form-words-{uuid4().hex[:8]}@example.com"
+    admin = _admin(db, email)
+    child = _child(db, admin)
+    _login(client, email)
+
+    draft = client.post("/studio/games/drafts", json={"game_slug": "spelling"})
+    draft_id = draft.json()["id"]
+    saved = client.put(f"/studio/games/drafts/{draft_id}", json={"words": ["cake", "sun"]})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["status"] == "ready"
+    assert "cake" in saved.json()["draft"]["words"]
+
+    published = client.post(f"/studio/games/drafts/{draft_id}/publish", json={"scope": "catalog"})
+    assert published.status_code == 200, published.text
+    detail = client.get(f"/api/games/spelling?child_id={child.id}")
+    packs = detail.json()["packs"]
+    assert packs
+    assert "cake" in packs[0]["payload"]["words"]
+
+    rhyme = client.post("/studio/games/drafts", json={"game_slug": "rhyme-time"})
+    rhyme_id = rhyme.json()["id"]
+    bad = client.put(f"/studio/games/drafts/{rhyme_id}", json={"family": "at", "words": ["cat", "hat"]})
+    assert bad.json()["status"] != "ready"
+    assert bad.json()["errors"]
+    _cleanup(db)

@@ -1,8 +1,8 @@
-"""Chat-authored Learn > Games instances.
+"""Studio-authored Learn > Games instances.
 
-The model (or the local interpreter) proposes a stop or pack. The engine
-validates the schema and dry-runs the same rules the app uses at play time.
-Count with Pip never stores one-off questions.
+The desk collects a stop or pack from a step form. The engine validates the
+schema and dry-runs the same rules the app uses at play time. Count with Pip
+never stores one-off questions.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from db.models import LearnGame, LearnGamePack, LearnGameStop, SessionLocal
 
 ROOT = Path("studio_drafts") / "games"
 ROOT.mkdir(parents=True, exist_ok=True)
-_LOCK = threading.Lock()
+_LOCK = threading.RLock()
 
 COUNT_OPS = {
     "count",
@@ -39,6 +39,19 @@ COUNT_OPS = {
     "share",
 }
 COUNT_SHOW = {"apples", "dots", "numbers"}
+COUNT_OP_LABELS = {
+    "count": "Count",
+    "subitize": "Quick look",
+    "next_prev": "Next or previous number",
+    "compare": "More or less",
+    "order": "What comes next",
+    "make_ten": "Make 10",
+    "add": "Add",
+    "subtract": "Take away",
+    "missing_addend": "Missing number",
+    "add_sub": "Add and take away",
+    "share": "Fair sharing",
+}
 
 PICTURED_WORDS = {
     "apple", "bag", "ball", "banana", "bath", "bat", "bear", "bed", "bee", "berries", "bike",
@@ -64,14 +77,14 @@ GAME_KINDS = {
 }
 
 GAME_HELP = {
-    "count-with-pip": "Add a stop. Say the skill and the highest number, for example: count apples up to 8.",
-    "spelling": "Add pictured words, for example: add cake, snake, and rake.",
-    "first-words": "Add pictured words the child can tap.",
-    "build-a-word": "Add 3 or 4 letter pictured words.",
-    "letter-sounds": "Add pictured words for letter sounds.",
-    "guess": "Add pictured words. Clues must not say the word.",
-    "rhyme-time": "Add a rhyme family with 3 or more pictured words, for example: ig with pig, wig, dig — only if those pictures exist. Use cat, hat, bat.",
-    "memory-garden": "Add a memory theme with at least 8 pictured words.",
+    "count-with-pip": "Choose the skill and the highest number.",
+    "spelling": "Choose pictured words of 3 or 4 letters.",
+    "first-words": "Choose pictured words the child can tap.",
+    "build-a-word": "Choose pictured words of 3 or 4 letters.",
+    "letter-sounds": "Choose pictured words for letter sounds.",
+    "guess": "Choose pictured words. The studio adds clues that do not say the word.",
+    "rhyme-time": "Choose an ending and at least 3 pictured words.",
+    "memory-garden": "Name a theme and choose at least 8 pictured words.",
 }
 
 GUESS_CLUES = {
@@ -193,8 +206,16 @@ def list_studio_games(db: Session) -> List[dict]:
             "help": GAME_HELP[game.slug],
             "stop_count": stop_count,
             "pack_count": pack_count,
+            "word_length": [3, 4] if game.slug in {"spelling", "build-a-word"} else None,
         })
     return rows
+
+
+def studio_game_options() -> dict:
+    return {
+        "count_ops": [{"id": key, "label": COUNT_OP_LABELS[key]} for key in COUNT_OP_LABELS],
+        "pictured_words": sorted(PICTURED_WORDS),
+    }
 
 
 def start_chat(game_slug: str, user_id: int) -> dict:
@@ -205,10 +226,7 @@ def start_chat(game_slug: str, user_id: int) -> dict:
         "user_id": user_id,
         "game_slug": game_slug,
         "status": "chatting",
-        "messages": [{
-            "role": "studio",
-            "text": GAME_HELP[game_slug],
-        }],
+        "messages": [],
         "draft": None,
         "errors": [],
         "preview": [],
@@ -234,8 +252,47 @@ def _words_in(text: str) -> List[str]:
     return found
 
 
+STOPWORDS = {
+    "a", "add", "adding", "also", "an", "and", "apple", "apples", "are", "bat", "be", "can",
+    "child", "children", "count", "counting", "do", "family", "for", "game", "go", "i",
+    "in", "instance", "it", "letter", "letters", "make", "me", "more", "my", "need",
+    "new", "of", "ok", "okay", "on", "or", "pack", "picture", "pictured", "please",
+    "publish", "rhyme", "save", "spelling", "stop", "that", "the", "theme", "these",
+    "this", "those", "to", "up", "upto", "want", "we", "with", "word", "words", "yes",
+    "you",
+}
+
+
+def _plain(text: str) -> str:
+    return (text or "").lower().replace("upto", "up to")
+
+
 def _numbers_in(text: str) -> List[int]:
-    return [int(value) for value in re.findall(r"\b([1-9]|1[0-9]|20)\b", text)]
+    return [int(value) for value in re.findall(r"\b([1-9]|1[0-9]|20)\b", _plain(text))]
+
+
+def _tokens(text: str) -> List[str]:
+    return re.findall(r"[a-z]+(?:-[a-z]+)?", _plain(text))
+
+
+def _unknown_words(text: str) -> List[str]:
+    found = []
+    for word in _tokens(text):
+        if word in STOPWORDS or word in PICTURED_WORDS or word.isdigit():
+            continue
+        if word not in found:
+            found.append(word)
+    return found
+
+
+def _wants_publish(text: str) -> bool:
+    plain = _plain(text).strip(" .!")
+    return plain in {"do it", "yes", "publish", "publish it", "go ahead", "save it", "ok", "okay"} or plain.startswith("publish ")
+
+
+def _wants_count(text: str) -> bool:
+    plain = _plain(text)
+    return any(needle in plain for needle in ("count", "up to", "how many"))
 
 
 def _op_from_text(text: str) -> str:
@@ -259,15 +316,47 @@ def _op_from_text(text: str) -> str:
     return "count"
 
 
+def _missing_picture_reply(game_slug: str, unknown: List[str]) -> str:
+    names = ", ".join(unknown)
+    verb = "has" if len(unknown) == 1 else "have"
+    if game_slug == "count-with-pip":
+        return ""
+    return (
+        f"{names} {verb} no painted picture yet, so I cannot add that. "
+        "Use pictured words such as cake, sun, tree, snake, or rake."
+    )
+
+
 def interpret_locally(game_slug: str, text: str, previous: Optional[dict] = None) -> GameDraft:
     kind = GAME_KINDS[game_slug]
     previous = previous or {}
+    unknown = _unknown_words(text)
+    words = _words_in(text)
+    additive = any(token in _plain(text) for token in ("also", "and", "plus", "too"))
+    if not words and additive:
+        words = list(previous.get("words") or [])
+
+    if kind != "stop" and _wants_count(text) and not words:
+        missing = _missing_picture_reply(game_slug, unknown)
+        reply = (
+            f"This chat is for {game_slug.replace('-', ' ')}. "
+            "Counting belongs in Count with Pip. "
+            + (missing or "Tell me the pictured words to add.")
+        )
+        return GameDraft(reply=reply, ready=False, kind=kind, title=previous.get("title") or "")
+
     if kind == "stop":
+        if not _numbers_in(text) and not any(op in _plain(text) for op in ("count", "add", "share", "take", "quick", "more")):
+            return GameDraft(
+                reply="Tell me the Count with Pip skill and the highest number, for example: count apples up to 8.",
+                ready=False,
+                kind="stop",
+            )
         op = _op_from_text(text) if text.strip() else (previous.get("rules") or {}).get("op") or "count"
         numbers = _numbers_in(text)
         max_n = numbers[-1] if numbers else (previous.get("rules") or {}).get("max") or (20 if op in {"next_prev", "order", "add_sub"} else 10)
         max_n = max(3, min(20, int(max_n)))
-        title = previous.get("title") or {
+        title = {
             "count": f"Count to {max_n}",
             "subitize": "Quick look",
             "next_prev": f"Numbers to {max_n}",
@@ -280,19 +369,11 @@ def interpret_locally(game_slug: str, text: str, previous: Optional[dict] = None
             "add_sub": f"Add and take away to {max_n}",
             "share": "Fair sharing",
         }.get(op, f"Count to {max_n}")
-        if numbers:
-            title = {
-                "count": f"Count to {max_n}",
-                "add": f"Add to {max_n}",
-                "subtract": f"Take away to {max_n}",
-                "next_prev": f"Numbers to {max_n}",
-                "add_sub": f"Add and take away to {max_n}",
-            }.get(op, title)
         rules = {"op": op, "max": max_n, "show": ["apples", "dots", "numbers"]}
         if op == "subitize":
             rules["hide_after_ms"] = 2000
         return GameDraft(
-            reply=f"I can add a Count with Pip stop: {title}. The game will make fresh questions from these rules.",
+            reply=f"{title} is ready. Count with Pip will make fresh questions from that stop. Say do it to publish for your children.",
             ready=True,
             kind="stop",
             slug=_slugify(title),
@@ -301,19 +382,27 @@ def interpret_locally(game_slug: str, text: str, previous: Optional[dict] = None
             rules=rules,
         )
 
-    words = _words_in(text) or list(previous.get("words") or [])
     if kind == "rhyme_family":
         family = ""
-        match = re.search(r"\b(?:family|rhyme|ending)\s+-?([a-z]{1,4})\b", text.lower())
+        match = re.search(r"\b(?:family|rhyme|ending)\s+-?([a-z]{1,4})\b", _plain(text))
         if match:
             family = match.group(1)
         elif words:
             family = words[0][-2:] if len(words[0]) >= 2 else words[0]
         family = family or previous.get("family") or ""
+        if not words:
+            words = list(previous.get("words") or []) if additive else []
         title = f"Rhyme {family}" if family else "New rhyme family"
+        ready = bool(family and len(words) >= 3 and not unknown)
+        if unknown:
+            reply = _missing_picture_reply(game_slug, unknown)
+        elif ready:
+            reply = f"Rhyme family {family} is ready with {', '.join(words)}. Say do it to publish for your children."
+        else:
+            reply = f"A rhyme family needs 3 pictured words with the same ending. I have {', '.join(words) or 'none'} so far."
         return GameDraft(
-            reply=f"I can add the rhyme family {family or '(tell me the ending)'} with {', '.join(words) or 'pictured words'}.",
-            ready=bool(family and len(words) >= 3),
+            reply=reply,
+            ready=ready,
             kind="rhyme_family",
             slug=_slugify(title),
             title=title,
@@ -323,12 +412,21 @@ def interpret_locally(game_slug: str, text: str, previous: Optional[dict] = None
         )
     if kind == "theme":
         theme = previous.get("theme") or "New pictures"
-        named = re.search(r"theme\s+([a-z][a-z ]{1,30})", text.lower())
+        named = re.search(r"theme\s+([a-z][a-z ]{1,30})", _plain(text))
         if named:
             theme = named.group(1).strip().title()
+        if not words:
+            words = list(previous.get("words") or []) if additive else []
+        ready = len(words) >= 8 and not unknown
+        if unknown:
+            reply = _missing_picture_reply(game_slug, unknown)
+        elif ready:
+            reply = f"Memory theme {theme} is ready with {len(words)} pictured words. Say do it to publish for your children."
+        else:
+            reply = f"A memory theme needs 8 pictured words. I have {len(words)} so far."
         return GameDraft(
-            reply=f"I can add the memory theme {theme} with {', '.join(words) or 'pictured words'}.",
-            ready=len(words) >= 8,
+            reply=reply,
+            ready=ready,
             kind="theme",
             slug=_slugify(theme),
             title=theme,
@@ -336,23 +434,46 @@ def interpret_locally(game_slug: str, text: str, previous: Optional[dict] = None
             words=words,
             theme=theme,
         )
+
+    usable = []
+    rejected = list(unknown)
+    for word in words:
+        if game_slug in {"spelling", "build-a-word"} and not (3 <= len(word) <= 4 and word.isalpha()):
+            rejected.append(word)
+            continue
+        usable.append(word)
     title = previous.get("title") or f"More {game_slug.replace('-', ' ')} words"
     clues = {}
     if game_slug == "guess":
-        for word in words:
+        for word in usable:
             clues[word] = GUESS_CLUES.get(word) or [
                 "Look at the picture",
                 "Think about what you see",
                 "Choose the matching name",
             ]
+    if rejected and not usable:
+        reply = _missing_picture_reply(game_slug, rejected) or f"{', '.join(rejected)} cannot be used in this game."
+        if game_slug in {"spelling", "build-a-word"}:
+            reply += " Spelling and Build a Word need 3 or 4 letter pictured words."
+        return GameDraft(reply=reply, ready=False, kind="words", title=title, words=[])
+    if not usable:
+        return GameDraft(
+            reply="Tell me the pictured words to add, for example cake, snake, and tree.",
+            ready=False,
+            kind="words",
+            title=title,
+        )
+    reply = f"{', '.join(usable)} {'is' if len(usable) == 1 else 'are'} ready for this game. Say do it to publish for your children."
+    if rejected:
+        reply += " " + (_missing_picture_reply(game_slug, rejected) or "")
     return GameDraft(
-        reply=f"I can add these pictured words: {', '.join(words) or '(name pictured words such as cake, sun, tree)'}.",
-        ready=len(words) >= 1,
+        reply=reply.strip(),
+        ready=True,
         kind="words",
         slug=_slugify(title),
         title=title,
         parent_description="Extra pictured words for this game",
-        words=words,
+        words=usable,
         clues=clues,
     )
 
@@ -518,7 +639,13 @@ def _normalize(game_slug: str, draft: GameDraft) -> dict:
     if data["kind"] == "stop":
         rules = dict(data.get("rules") or {})
         rules["op"] = rules.get("op") or "count"
-        rules["max"] = int(rules.get("max") or 10)
+        if rules.get("max") in (None, ""):
+            rules["max"] = 10
+        else:
+            try:
+                rules["max"] = int(rules.get("max"))
+            except (TypeError, ValueError):
+                rules["max"] = 0
         show = rules.get("show") or ["apples", "dots", "numbers"]
         if isinstance(show, str):
             show = [show]
@@ -537,7 +664,7 @@ def _normalize(game_slug: str, draft: GameDraft) -> dict:
     return data
 
 
-def reply_to_chat(chat_id: str, text: str) -> dict:
+def reply_to_chat(chat_id: str, text: str, user_id: Optional[int] = None, is_admin: bool = False) -> dict:
     text = (text or "").strip()
     if not text:
         raise ValueError("Write what you want to add")
@@ -548,12 +675,147 @@ def reply_to_chat(chat_id: str, text: str) -> dict:
         if chat.get("status") == "published":
             raise ValueError("This chat is already published. Start a new one to add another instance.")
         chat["messages"].append({"role": "grown-up", "text": text})
+        if _wants_publish(text):
+            if chat.get("status") == "ready" and chat.get("draft") and user_id is not None:
+                scope = "catalog" if "catalog" in _plain(text) and is_admin else "personal"
+                chat["updated_at"] = _now()
+                _write(chat)
+                return publish_chat(chat_id, user_id, is_admin, scope)
+            chat["messages"].append({
+                "role": "studio",
+                "text": "Nothing is ready to publish yet. Tell me what to add first.",
+            })
+            chat["updated_at"] = _now()
+            _write(chat)
+            return _public(chat)
         previous = chat.get("draft")
         drafted = _model_draft(chat["game_slug"], chat["messages"], previous) or interpret_locally(chat["game_slug"], text, previous)
         draft = _normalize(chat["game_slug"], drafted)
-        errors = validate_draft(chat["game_slug"], draft) if drafted.ready or draft.get("title") else []
+        errors = validate_draft(chat["game_slug"], draft) if drafted.ready else []
         preview = []
         if drafted.ready and not errors:
+            try:
+                preview = dry_run(chat["game_slug"], draft)
+            except Exception as exc:
+                errors.append(str(exc))
+        chat["draft"] = draft if drafted.ready or draft.get("words") or draft.get("rules") else previous
+        chat["errors"] = errors
+        chat["preview"] = preview
+        chat["status"] = "ready" if drafted.ready and not errors else "chatting"
+        reply = (drafted.reply or "").strip() or ("This instance is ready to review." if chat["status"] == "ready" else "Tell me a bit more.")
+        if errors:
+            reply = reply + " " + " ".join(errors)
+        chat["messages"].append({"role": "studio", "text": reply.strip()})
+        chat["updated_at"] = _now()
+        _write(chat)
+        return _public(chat)
+
+
+def _form_words(value: Any) -> List[str]:
+    if isinstance(value, list):
+        raw = value
+    else:
+        raw = re.split(r"[,\n]+", str(value or ""))
+    words = []
+    for item in raw:
+        word = str(item).strip().lower()
+        if word and word not in words:
+            words.append(word)
+    return words
+
+
+def draft_from_form(game_slug: str, data: dict) -> GameDraft:
+    kind = GAME_KINDS[game_slug]
+    title = (data.get("title") or "").strip()
+    if kind == "stop":
+        op = (data.get("op") or "count").strip()
+        raw_max = data.get("max")
+        try:
+            max_n = int(raw_max) if raw_max not in (None, "") else 10
+        except (TypeError, ValueError):
+            max_n = 0
+        title = title or {
+            "count": f"Count to {max_n}",
+            "subitize": "Quick look",
+            "next_prev": f"Numbers to {max_n}",
+            "compare": "More or less",
+            "order": "What comes next",
+            "make_ten": "Make 10",
+            "add": f"Add to {max_n}",
+            "subtract": f"Take away to {max_n}",
+            "missing_addend": "Missing number",
+            "add_sub": f"Add and take away to {max_n}",
+            "share": "Fair sharing",
+        }.get(op, f"Count to {max_n}")
+        rules = {"op": op, "max": max_n, "show": ["apples", "dots", "numbers"]}
+        if op == "subitize":
+            rules["hide_after_ms"] = 2000
+        return GameDraft(
+            reply="",
+            ready=True,
+            kind="stop",
+            slug=_slugify(title),
+            title=title,
+            parent_description=f"Practises {op.replace('_', ' ')} up to {max_n}",
+            rules=rules,
+        )
+    words = _form_words(data.get("words"))
+    if kind == "rhyme_family":
+        family = (data.get("family") or "").strip().lower().strip("-")
+        title = title or (f"Rhyme {family}" if family else "New rhyme family")
+        return GameDraft(
+            ready=True,
+            kind="rhyme_family",
+            slug=_slugify(title),
+            title=title,
+            parent_description=f"Rhymes that end with {family}" if family else "",
+            words=words,
+            family=family,
+        )
+    if kind == "theme":
+        theme = (data.get("theme") or title or "New pictures").strip()
+        title = title or theme
+        return GameDraft(
+            ready=True,
+            kind="theme",
+            slug=_slugify(title),
+            title=title,
+            parent_description=f"Matching pairs of {theme.lower()}",
+            words=words,
+            theme=theme,
+        )
+    title = title or f"More {game_slug.replace('-', ' ')} words"
+    clues = {}
+    if game_slug == "guess":
+        for word in words:
+            clues[word] = GUESS_CLUES.get(word) or [
+                "Look at the picture",
+                "Think about what you see",
+                "Choose the matching name",
+            ]
+    return GameDraft(
+        ready=True,
+        kind="words",
+        slug=_slugify(title),
+        title=title,
+        parent_description="Extra pictured words for this game",
+        words=words,
+        clues=clues,
+    )
+
+
+def save_form_draft(chat_id: str, data: dict) -> dict:
+    with _LOCK:
+        chat = _read(chat_id)
+        if chat is None:
+            raise ValueError("Draft not found")
+        if chat.get("status") == "published":
+            raise ValueError("This draft is already published. Start a new one to add another instance.")
+        drafted = draft_from_form(chat["game_slug"], data or {})
+        draft = _normalize(chat["game_slug"], drafted)
+        errors = validate_draft(chat["game_slug"], draft)
+        preview = []
+        if not errors:
             try:
                 preview = dry_run(chat["game_slug"], draft)
             except Exception as exc:
@@ -561,11 +823,7 @@ def reply_to_chat(chat_id: str, text: str) -> dict:
         chat["draft"] = draft
         chat["errors"] = errors
         chat["preview"] = preview
-        chat["status"] = "ready" if drafted.ready and not errors else "chatting"
-        reply = drafted.reply or ("This instance is ready to review." if chat["status"] == "ready" else "Tell me a bit more.")
-        if errors:
-            reply = reply + " " + " ".join(errors)
-        chat["messages"].append({"role": "studio", "text": reply.strip()})
+        chat["status"] = "ready" if not errors else "chatting"
         chat["updated_at"] = _now()
         _write(chat)
         return _public(chat)

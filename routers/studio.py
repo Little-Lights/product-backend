@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
@@ -26,13 +26,16 @@ from studio.engine import (
     update_lesson,
 )
 from studio.games import (
+    _public,
     get_chat,
     chat_owned_by,
     list_chats,
     list_studio_games,
     publish_chat,
     reply_to_chat,
+    save_form_draft,
     start_chat,
+    studio_game_options,
 )
 from studio.publish import approve
 from utils.auth import get_current_user
@@ -342,6 +345,15 @@ class GamePublishIn(BaseModel):
     scope: str = "personal"
 
 
+class GameFormIn(BaseModel):
+    title: Optional[str] = None
+    op: Optional[str] = None
+    max: Optional[int] = None
+    words: Optional[List[str]] = None
+    family: Optional[str] = None
+    theme: Optional[str] = None
+
+
 def _owned_chat(chat_id: str, user: User):
     chat = get_chat(chat_id)
     if chat is None or not chat_owned_by(chat, user.id, bool(user.is_admin)):
@@ -354,7 +366,9 @@ async def studio_games(current_user: User = Depends(_studio_user), db: Session =
     return {
         "is_admin": bool(current_user.is_admin),
         "games": list_studio_games(db),
+        "drafts": list_chats(current_user.id, bool(current_user.is_admin)),
         "chats": list_chats(current_user.id, bool(current_user.is_admin)),
+        **studio_game_options(),
     }
 
 
@@ -371,7 +385,6 @@ async def read_game_chat(chat_id: str, current_user: User = Depends(_studio_user
     chat = _owned_chat(chat_id, current_user)
     if chat is None:
         raise HTTPException(status_code=404, detail="Chat not found")
-    from studio.games import _public
     return _public(chat)
 
 
@@ -380,7 +393,7 @@ async def game_chat_message(chat_id: str, data: GameChatMessageIn, current_user:
     if _owned_chat(chat_id, current_user) is None:
         raise HTTPException(status_code=404, detail="Chat not found")
     try:
-        return reply_to_chat(chat_id, data.text)
+        return reply_to_chat(chat_id, data.text, current_user.id, bool(current_user.is_admin))
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -391,5 +404,41 @@ async def publish_game_chat(chat_id: str, data: GamePublishIn, current_user: Use
         raise HTTPException(status_code=404, detail="Chat not found")
     try:
         return publish_chat(chat_id, current_user.id, bool(current_user.is_admin), data.scope)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/studio/games/drafts")
+async def create_game_draft(data: GameChatIn, current_user: User = Depends(_studio_user)):
+    try:
+        return start_chat(data.game_slug, current_user.id)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/studio/games/drafts/{draft_id}")
+async def read_game_draft(draft_id: str, current_user: User = Depends(_studio_user)):
+    chat = _owned_chat(draft_id, current_user)
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    return _public(chat)
+
+
+@router.put("/studio/games/drafts/{draft_id}")
+async def save_game_draft(draft_id: str, data: GameFormIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(draft_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    try:
+        return save_form_draft(draft_id, data.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/studio/games/drafts/{draft_id}/publish")
+async def publish_game_draft(draft_id: str, data: GamePublishIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(draft_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    try:
+        return publish_chat(draft_id, current_user.id, bool(current_user.is_admin), data.scope)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

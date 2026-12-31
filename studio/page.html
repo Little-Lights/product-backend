@@ -18,6 +18,7 @@
       --ok: #0f7b4c;
       --shadow: 0 10px 30px rgba(54, 42, 28, 0.06);
     }
+    html { color-scheme: light; scroll-padding-bottom: 96px; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -102,6 +103,7 @@
     details { margin-top: 12px; color: var(--muted); }
     details textarea { margin-top: 8px; }
     .footer { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(246,241,232,0.94); border-top: 1px solid var(--line); padding: 14px 0 18px; margin-top: 18px; }
+    .footer[hidden], section[hidden], .card[hidden] { display: none; }
     .check-grid, .edit-grid { display: grid; grid-template-columns: 220px 1fr; gap: 16px; }
     .step-preview { display: grid; gap: 10px; }
     .step-preview article { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: start; }
@@ -114,11 +116,17 @@
     .game-grid button { background: white; color: var(--ink); border: 1px solid var(--line); border-radius: 16px; text-align: left; padding: 14px; }
     .game-grid button.current { border-color: var(--accent); background: var(--accent-soft); }
     .chat-log { display: grid; gap: 10px; max-height: 360px; overflow: auto; padding: 4px 0; }
-    .bubble { max-width: 85%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; }
-    .bubble.studio { background: var(--accent-soft); justify-self: start; }
+    .bubble { max-width: 85%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; color: #243044; }
+    .bubble.studio { background: #e7f3ef; justify-self: start; }
     .bubble.grown-up { background: #f3ece2; justify-self: end; }
     .preview-list { display: grid; gap: 8px; }
     .preview-list div { padding: 10px 12px; border-radius: 12px; background: #f7f1e8; }
+    .word-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .word-picks button { background: white; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; }
+    .word-picks button.current { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .chosen-words { display: flex; flex-wrap: wrap; gap: 8px; min-height: 28px; }
+    .chosen-words span { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 6px 10px; font-size: 13px; }
+    .field-note { margin: 0; font-size: 13px; color: var(--muted); }
     @media (max-width: 760px) {
       .stepper, .media, .check-grid, .edit-grid, .hero, .step-preview article { grid-template-columns: 1fr; }
       .top { align-items: flex-start; flex-direction: column; }
@@ -130,7 +138,7 @@
     <section id="gate" class="card">
       <p class="brand"><small>Little Lights</small></p>
       <h2>Sign in to the studio</h2>
-      <p class="muted">Use the same email as the app. Lessons you save show up in Authored Lessons. Games chat adds new instances to Learn &gt; Games.</p>
+      <p class="muted">Use the same email as the app. Lessons you save show up in Authored Lessons. Games steps add new instances to Learn &gt; Games.</p>
       <label>Email</label>
       <input id="gate-email" type="email" autocomplete="email">
       <div id="gate-code-wrap" hidden>
@@ -155,6 +163,7 @@
         <span class="chip" title="Credits will be used here later">Credits <strong>later</strong></span>
         <button type="button" id="sign-out" class="secondary">Sign out</button>
         <button type="button" id="fresh">New lesson</button>
+        <button type="button" id="games-fresh" hidden>New instance</button>
       </div>
     </div>
 
@@ -336,46 +345,109 @@
     </section>
 
     <section id="games-desk" hidden>
-      <div class="hero">
-        <div class="card hero-create">
-          <h2>Add a game instance</h2>
-          <p class="muted">Pick a game, then chat. The studio drafts a stop or pack, checks it, and lets you review it before children see it.</p>
+      <div class="stepper" id="games-stepper" hidden>
+        <button type="button" data-game-stage="pick"><strong>1. Pick</strong>Choose a game</button>
+        <button type="button" data-game-stage="details"><strong>2. Details</strong>Fill the instance</button>
+        <button type="button" data-game-stage="review"><strong>3. Review</strong>Check the draft</button>
+        <button type="button" data-game-stage="publish"><strong>4. Publish</strong>Save for children</button>
+      </div>
+
+      <section id="games-home">
+        <div class="hero">
+          <div class="card hero-create">
+            <h2>Add a game instance</h2>
+            <p class="muted">Pick a game, fill in the details, review the checked draft, then publish. The game engine checks every instance before children play.</p>
+            <div class="actions">
+              <button type="button" id="games-home-create">Create an instance</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>On this desk</h2>
+            <p class="muted" id="games-summary">Loading games…</p>
+          </div>
         </div>
+        <div class="section-head">
+          <h2>Games you can grow</h2>
+        </div>
+        <div class="game-grid" id="game-list"></div>
+        <div class="section-head">
+          <h2>Drafts</h2>
+        </div>
+        <div id="game-draft-list"></div>
+      </section>
+
+      <section id="games-pick" hidden>
         <div class="card">
-          <h2>On this desk</h2>
-          <p class="muted" id="games-summary">Loading games…</p>
+          <h2>Choose a game</h2>
+          <p class="muted">Each game takes a different kind of instance. Count with Pip adds a stop. Word games add pictured words.</p>
+          <div class="game-grid" id="game-pick-list"></div>
         </div>
-      </div>
-      <div class="section-head">
-        <h2>Games you can grow</h2>
-      </div>
-      <div class="game-grid" id="game-list"></div>
-      <div class="card" id="game-chat-card" hidden>
-        <h2 id="game-chat-title">Chat</h2>
-        <p class="muted" id="game-chat-help"></p>
-        <div class="chat-log" id="game-chat-log"></div>
-        <label>Your message</label>
-        <textarea id="game-chat-text" placeholder="Count apples up to 8"></textarea>
+      </section>
+
+      <section id="games-details" hidden>
+        <div class="card">
+          <h2 id="game-details-title">Fill the instance</h2>
+          <p class="muted" id="game-details-help"></p>
+          <label>Title</label>
+          <input id="game-title" type="text" placeholder="Optional. The studio can name it for you.">
+          <div id="game-count-fields" hidden>
+            <label>Skill</label>
+            <div class="cats" id="game-op-list"></div>
+            <label>Highest number</label>
+            <input id="game-max" type="number" min="3" max="20" value="10">
+            <p class="field-note">Use a number from 3 to 20. Count with Pip builds the questions from this rule at play time.</p>
+          </div>
+          <div id="game-rhyme-fields" hidden>
+            <label>Rhyme ending</label>
+            <div class="word-picks" id="game-ending-list"></div>
+            <input id="game-family" type="text" placeholder="at">
+          </div>
+          <div id="game-theme-fields" hidden>
+            <label>Theme</label>
+            <input id="game-theme" type="text" placeholder="Garden pictures">
+          </div>
+          <div id="game-word-fields" hidden>
+            <label id="game-word-label">Pictured words</label>
+            <p class="field-note" id="game-word-note">Tap the words that have painted pictures.</p>
+            <div class="chosen-words" id="game-chosen-words"></div>
+            <div class="word-picks" id="game-word-list"></div>
+          </div>
+          <p class="error" id="game-details-errors"></p>
+        </div>
+      </section>
+
+      <section id="games-review" hidden>
+        <div class="card">
+          <h2>Review this instance</h2>
+          <p class="muted" id="game-review-game"></p>
+          <h3 id="game-review-title"></h3>
+          <p id="game-review-copy"></p>
+          <div class="preview-list" id="game-preview"></div>
+          <p class="error" id="game-review-errors"></p>
+        </div>
+      </section>
+
+      <section id="games-publish" hidden>
+        <div class="card">
+          <h2>Publish this instance</h2>
+          <p class="muted">Publish for your children, or add it to the catalog if you are an admin. Children can play it after this step.</p>
+          <h3 id="game-publish-title"></h3>
+          <p id="game-publish-copy" class="muted"></p>
+          <div class="actions">
+            <button type="button" id="game-publish-personal">Publish for my children</button>
+            <button type="button" id="game-publish-catalog" hidden>Publish to the catalog</button>
+          </div>
+          <p class="ok" id="game-publish-done" hidden>Published. Children can play this instance now.</p>
+        </div>
+      </section>
+
+      <div class="footer" id="games-footer" hidden>
+        <button type="button" id="games-back" class="secondary">Back</button>
         <div class="actions">
-          <button type="button" id="game-chat-send">Send</button>
-          <button type="button" id="game-chat-new" class="secondary">New chat</button>
+          <button type="button" id="games-keep" class="secondary">Keep as draft</button>
+          <button type="button" id="games-next">Continue</button>
         </div>
       </div>
-      <div class="card" id="game-review-card" hidden>
-        <h2>Review this instance</h2>
-        <p class="muted" id="game-review-title"></p>
-        <p id="game-review-copy"></p>
-        <div class="preview-list" id="game-preview"></div>
-        <p class="error" id="game-review-errors"></p>
-        <div class="actions">
-          <button type="button" id="game-publish-personal">Publish for my children</button>
-          <button type="button" id="game-publish-catalog" hidden>Publish to the catalog</button>
-        </div>
-      </div>
-      <div class="section-head">
-        <h2>Game chats</h2>
-      </div>
-      <div id="game-chat-list"></div>
     </section>
 
     <input id="replace-file" type="file" hidden>
@@ -675,7 +747,7 @@
       loadDesk();
     };
     document.querySelector("#keep").onclick = startFresh;
-    document.querySelectorAll(".stepper button").forEach((button) => {
+    document.querySelectorAll("#stepper button").forEach((button) => {
       button.onclick = () => {
         if (button.disabled) return;
         if (button.dataset.stage === "upload" && job) return;
@@ -1312,9 +1384,12 @@
     }).catch(() => showGate(""));
   </script>
   <script>
-    let gamesDesk = { is_admin: false, games: [], chats: [] };
-    let gameChat = null;
+    let gamesDesk = { is_admin: false, games: [], drafts: [], pictured_words: [], count_ops: [] };
+    let gameDraft = null;
     let selectedGame = "";
+    let selectedOp = "count";
+    let selectedWords = [];
+    let gamesStage = "home";
     let deskMode = "lessons";
 
     function lessonNodes() {
@@ -1323,27 +1398,40 @@
         .filter(Boolean);
     }
 
+    function currentGame() {
+      return gamesDesk.games.find((row) => row.slug === selectedGame) || null;
+    }
+
     function setDeskMode(mode) {
       deskMode = mode;
       document.querySelector("#mode-lessons").classList.toggle("current", mode === "lessons");
       document.querySelector("#mode-games").classList.toggle("current", mode === "games");
       document.querySelector("#games-desk").hidden = mode !== "games";
       document.querySelector("#fresh").hidden = mode !== "lessons";
+      document.querySelector("#games-fresh").hidden = mode !== "games";
       document.querySelector("#desk-title").textContent = mode === "games" ? "Your games desk" : "Your lesson desk";
       document.querySelector("#desk-lead").textContent = mode === "games"
-        ? "Chat to add a stop or pack. The game engine checks it before children play."
+        ? "Add a stop or pack in four steps. The game engine checks it before children play."
         : "Make a lesson, keep drafts, and look after the ones you already published.";
       if (mode === "games") {
         lessonNodes().forEach((node) => { node.hidden = true; });
-        loadGamesDesk();
+        loadGamesDesk().then(() => showGamesStage(gamesStage === "home" ? "home" : gamesStage));
       } else {
         document.querySelector("#games-desk").hidden = true;
-        document.querySelector("#stage-home").hidden = false;
-        ["stage-upload", "stage-generate", "stage-review", "stage-edit", "stage-check", "stepper", "footer"].forEach((id) => {
-          const node = document.querySelector("#" + id);
-          if (node) node.hidden = true;
-        });
+        document.querySelector("#games-stepper").hidden = true;
+        document.querySelector("#games-footer").hidden = true;
+        showStage("home");
       }
+    }
+
+    function gameName(slug) {
+      const game = gamesDesk.games.find((row) => row.slug === slug);
+      return game ? game.name : slug;
+    }
+
+    function draftLabel(row) {
+      const title = row.draft && row.draft.title ? row.draft.title : gameName(row.game_slug);
+      return title;
     }
 
     async function loadGamesDesk() {
@@ -1354,107 +1442,292 @@
         return;
       }
       gamesDesk = body;
-      document.querySelector("#games-summary").textContent = gamesDesk.games.length + " games can take new instances. " + gamesDesk.chats.length + " chats on this desk.";
+      const drafts = (gamesDesk.drafts || gamesDesk.chats || []).filter((row) => row.status !== "published" && (row.draft || row.status === "ready"));
+      document.querySelector("#games-summary").textContent = gamesDesk.games.length + " games can take new instances. " + drafts.length + " drafts on this desk.";
+      const gameButtons = (target) => {
+        document.querySelector(target).innerHTML = gamesDesk.games.map((game) => (
+          "<button type='button' data-game='" + game.slug + "' class='" + (selectedGame === game.slug ? "current" : "") + "'>" +
+          "<strong>" + escapeHtml(game.name) + "</strong><div class='muted'>" + escapeHtml(game.help) + "</div></button>"
+        )).join("");
+        document.querySelectorAll(target + " [data-game]").forEach((button) => {
+          button.onclick = () => chooseGame(button.dataset.game);
+        });
+      };
+      gameButtons("#game-pick-list");
       document.querySelector("#game-list").innerHTML = gamesDesk.games.map((game) => (
-        "<button type='button' data-game='" + game.slug + "' class='" + (selectedGame === game.slug ? "current" : "") + "'>" +
-        "<strong>" + game.name + "</strong><div class='muted'>" + game.help + "</div></button>"
+        "<button type='button' data-game='" + game.slug + "'>" +
+        "<strong>" + escapeHtml(game.name) + "</strong><div class='muted'>" + escapeHtml(game.help) + "</div></button>"
       )).join("");
       document.querySelectorAll("#game-list [data-game]").forEach((button) => {
-        button.onclick = () => startGameChat(button.dataset.game);
+        button.onclick = () => startGameFromHome(button.dataset.game);
       });
-      document.querySelector("#game-chat-list").innerHTML = gamesDesk.chats.length
-        ? gamesDesk.chats.map((chat) => (
-          "<div class='draft-row'><button type='button' class='draft' data-chat='" + chat.id + "'><strong>" + chat.game_slug + "</strong><span>" + chat.status + "</span></button></div>"
+      document.querySelector("#game-draft-list").innerHTML = drafts.length
+        ? drafts.map((row) => (
+          "<div class='draft-row'><button type='button' class='draft' data-draft='" + row.id + "'><strong>" + escapeHtml(draftLabel(row)) + "</strong><span>" + escapeHtml(gameName(row.game_slug) + " · " + row.status) + "</span></button></div>"
         )).join("")
-        : "<div class='empty'>No game chats yet.</div>";
-      document.querySelectorAll("[data-chat]").forEach((button) => {
-        button.onclick = () => openGameChat(button.dataset.chat);
+        : "<div class='empty'>No game drafts yet.</div>";
+      document.querySelectorAll("[data-draft]").forEach((button) => {
+        button.onclick = () => openGameDraft(button.dataset.draft);
       });
-      document.querySelector("#game-publish-catalog").hidden = !gamesDesk.is_admin;
     }
 
-    function renderGameChat() {
-      const card = document.querySelector("#game-chat-card");
-      const review = document.querySelector("#game-review-card");
-      if (!gameChat) {
-        card.hidden = true;
-        review.hidden = true;
-        return;
+    function escapeHtml(value) {
+      return String(value || "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[char]));
+    }
+
+    function gamesReached() {
+      if (!gameDraft) return 0;
+      if (gameDraft.status === "published" || gameDraft.status === "ready") return 3;
+      if (gameDraft.draft) return 2;
+      return 1;
+    }
+
+    function showGamesStage(next) {
+      gamesStage = next;
+      ["home", "pick", "details", "review", "publish"].forEach((name) => {
+        document.querySelector("#games-" + name).hidden = name !== next;
+      });
+      const creating = ["pick", "details", "review", "publish"].includes(next);
+      document.querySelector("#games-stepper").hidden = !creating;
+      document.querySelector("#games-footer").hidden = !creating;
+      document.querySelector("#games-fresh").hidden = deskMode !== "games" || (next !== "home");
+      const order = ["pick", "details", "review", "publish"];
+      const reached = gamesReached();
+      document.querySelectorAll("#games-stepper button").forEach((button) => {
+        button.classList.toggle("current", button.dataset.gameStage === next);
+        button.disabled = order.indexOf(button.dataset.gameStage) > reached;
+      });
+      document.querySelector("#games-back").hidden = next === "home";
+      document.querySelector("#games-keep").hidden = next === "home" || next === "pick" || (gameDraft && gameDraft.status === "published");
+      document.querySelector("#games-next").hidden = next === "publish" || next === "home";
+      document.querySelector("#games-next").textContent = next === "review" ? "Continue to publish" : "Continue";
+      if (next === "details") renderGameDetails();
+      if (next === "review") renderGameReview();
+      if (next === "publish") renderGamePublish();
+    }
+
+    function rhymeEndings() {
+      const counts = {};
+      (gamesDesk.pictured_words || []).forEach((word) => {
+        [2, 3].forEach((size) => {
+          if (word.length > size) {
+            const ending = word.slice(-size);
+            counts[ending] = (counts[ending] || 0) + 1;
+          }
+        });
+      });
+      return Object.keys(counts).filter((ending) => counts[ending] >= 3).sort();
+    }
+
+    function visibleWords() {
+      const game = currentGame();
+      const words = gamesDesk.pictured_words || [];
+      if (!game) return words;
+      if (game.word_length) {
+        return words.filter((word) => word.length >= game.word_length[0] && word.length <= game.word_length[1] && /^[a-z]+$/.test(word));
       }
-      card.hidden = false;
-      const game = gamesDesk.games.find((row) => row.slug === gameChat.game_slug);
-      document.querySelector("#game-chat-title").textContent = game ? game.name : gameChat.game_slug;
-      document.querySelector("#game-chat-help").textContent = game ? game.help : "";
-      document.querySelector("#game-chat-log").innerHTML = (gameChat.messages || []).map((row) => (
-        "<div class='bubble " + (row.role === "grown-up" ? "grown-up" : "studio") + "'>" + row.text + "</div>"
-      )).join("");
-      const draft = gameChat.draft;
-      review.hidden = !draft;
-      if (!draft) return;
-      document.querySelector("#game-review-title").textContent = draft.title || "Draft";
-      document.querySelector("#game-review-copy").textContent = draft.parent_description || "";
-      document.querySelector("#game-preview").innerHTML = (gameChat.preview || []).map((row) => (
-        "<div><strong>" + row.prompt + "</strong><div class='muted'>" + row.visual + " · answer " + row.answer + "</div></div>"
-      )).join("");
-      document.querySelector("#game-review-errors").textContent = (gameChat.errors || []).join(" ");
-      document.querySelector("#game-publish-personal").disabled = gameChat.status !== "ready";
-      document.querySelector("#game-publish-catalog").disabled = gameChat.status !== "ready";
+      if (game.instance_kind === "rhyme_family") {
+        const family = (document.querySelector("#game-family").value || "").trim().toLowerCase().replace(/^-/, "");
+        return family ? words.filter((word) => word.endsWith(family)) : words;
+      }
+      return words;
     }
 
-    async function startGameChat(slug) {
-      selectedGame = slug;
-      const response = await fetch("/studio/games/chats", {
+    function renderChosenWords() {
+      document.querySelector("#game-chosen-words").innerHTML = selectedWords.length
+        ? selectedWords.map((word) => "<span>" + escapeHtml(word) + "</span>").join("")
+        : "<span class='muted'>No words chosen yet.</span>";
+    }
+
+    function renderWordPicks() {
+      const words = visibleWords();
+      document.querySelector("#game-word-list").innerHTML = words.map((word) => (
+        "<button type='button' data-word='" + word + "' class='" + (selectedWords.includes(word) ? "current" : "") + "'>" + escapeHtml(word) + "</button>"
+      )).join("");
+      document.querySelectorAll("#game-word-list [data-word]").forEach((button) => {
+        button.onclick = () => {
+          const word = button.dataset.word;
+          selectedWords = selectedWords.includes(word) ? selectedWords.filter((item) => item !== word) : selectedWords.concat(word);
+          renderGameDetails();
+        };
+      });
+      renderChosenWords();
+    }
+
+    function renderGameDetails() {
+      const game = currentGame();
+      document.querySelector("#game-details-title").textContent = game ? game.name : "Fill the instance";
+      document.querySelector("#game-details-help").textContent = game ? game.help : "";
+      const kind = game ? game.instance_kind : "";
+      document.querySelector("#game-count-fields").hidden = kind !== "stop";
+      document.querySelector("#game-rhyme-fields").hidden = kind !== "rhyme_family";
+      document.querySelector("#game-theme-fields").hidden = kind !== "theme";
+      document.querySelector("#game-word-fields").hidden = kind === "stop" || !kind;
+      if (kind === "stop") {
+        document.querySelector("#game-op-list").innerHTML = (gamesDesk.count_ops || []).map((op) => (
+          "<button type='button' data-op='" + op.id + "' class='" + (selectedOp === op.id ? "current" : "") + "'>" + escapeHtml(op.label) + "</button>"
+        )).join("");
+        document.querySelectorAll("#game-op-list [data-op]").forEach((button) => {
+          button.onclick = () => { selectedOp = button.dataset.op; renderGameDetails(); };
+        });
+      }
+      if (kind === "rhyme_family") {
+        const family = (document.querySelector("#game-family").value || "").trim().toLowerCase().replace(/^-/, "");
+        document.querySelector("#game-ending-list").innerHTML = rhymeEndings().map((ending) => (
+          "<button type='button' data-ending='" + ending + "' class='" + (family === ending ? "current" : "") + "'>" + escapeHtml(ending) + "</button>"
+        )).join("");
+        document.querySelectorAll("#game-ending-list [data-ending]").forEach((button) => {
+          button.onclick = () => {
+            document.querySelector("#game-family").value = button.dataset.ending;
+            selectedWords = selectedWords.filter((word) => word.endsWith(button.dataset.ending));
+            renderGameDetails();
+          };
+        });
+        document.querySelector("#game-word-note").textContent = "Choose at least 3 pictured words that end the same way.";
+      } else if (kind === "theme") {
+        document.querySelector("#game-word-note").textContent = "Choose at least 8 pictured words for this memory theme.";
+      } else if (game && game.word_length) {
+        document.querySelector("#game-word-note").textContent = "Choose pictured words of 3 or 4 letters.";
+      } else {
+        document.querySelector("#game-word-note").textContent = "Tap the words that have painted pictures.";
+      }
+      if (kind && kind !== "stop") renderWordPicks();
+      document.querySelector("#game-details-errors").textContent = (gameDraft && gameDraft.errors || []).join(" ");
+    }
+
+    function fillGameForm(draft) {
+      document.querySelector("#game-title").value = (draft && draft.title) || "";
+      selectedOp = (draft && draft.rules && draft.rules.op) || "count";
+      document.querySelector("#game-max").value = (draft && draft.rules && draft.rules.max) || 10;
+      document.querySelector("#game-family").value = (draft && draft.family) || "";
+      document.querySelector("#game-theme").value = (draft && draft.theme) || "";
+      selectedWords = ((draft && draft.words) || []).slice();
+    }
+
+    function collectGameForm() {
+      return {
+        title: document.querySelector("#game-title").value.trim(),
+        op: selectedOp,
+        max: Number(document.querySelector("#game-max").value),
+        words: selectedWords,
+        family: document.querySelector("#game-family").value.trim(),
+        theme: document.querySelector("#game-theme").value.trim(),
+      };
+    }
+
+    function renderGameReview() {
+      const draft = gameDraft && gameDraft.draft;
+      document.querySelector("#game-review-game").textContent = gameDraft ? gameName(gameDraft.game_slug) : "";
+      document.querySelector("#game-review-title").textContent = draft ? draft.title : "Draft";
+      document.querySelector("#game-review-copy").textContent = draft ? (draft.parent_description || "") : "";
+      document.querySelector("#game-preview").innerHTML = ((gameDraft && gameDraft.preview) || []).map((row) => (
+        "<div><strong>" + escapeHtml(row.prompt) + "</strong><div class='muted'>" + escapeHtml(row.visual) + " · answer " + escapeHtml(row.answer) + "</div></div>"
+      )).join("");
+      document.querySelector("#game-review-errors").textContent = ((gameDraft && gameDraft.errors) || []).join(" ");
+    }
+
+    function renderGamePublish() {
+      const draft = gameDraft && gameDraft.draft;
+      const published = gameDraft && gameDraft.status === "published";
+      document.querySelector("#game-publish-title").textContent = draft ? draft.title : "Draft";
+      document.querySelector("#game-publish-copy").textContent = draft ? (draft.parent_description || "") : "";
+      document.querySelector("#game-publish-personal").hidden = published;
+      document.querySelector("#game-publish-catalog").hidden = published || !gamesDesk.is_admin;
+      document.querySelector("#game-publish-personal").disabled = !gameDraft || gameDraft.status !== "ready";
+      document.querySelector("#game-publish-catalog").disabled = !gameDraft || gameDraft.status !== "ready";
+      document.querySelector("#game-publish-done").hidden = !published;
+    }
+
+    async function ensureGameDraft() {
+      if (gameDraft && gameDraft.game_slug === selectedGame && gameDraft.status !== "published") return true;
+      const response = await fetch("/studio/games/drafts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ game_slug: slug }),
+        body: JSON.stringify({ game_slug: selectedGame }),
       });
       const body = await response.json();
       if (!response.ok) {
-        document.querySelector("#error").textContent = body.detail || "Could not start that chat";
-        return;
+        document.querySelector("#error").textContent = body.detail || "Could not start that instance";
+        return false;
       }
-      gameChat = body;
+      gameDraft = body;
+      return true;
+    }
+
+    async function chooseGame(slug) {
+      if (selectedGame && selectedGame !== slug) {
+        gameDraft = null;
+        selectedWords = [];
+        selectedOp = "count";
+        fillGameForm(null);
+      }
+      selectedGame = slug;
+      document.querySelectorAll("#game-pick-list [data-game]").forEach((button) => {
+        button.classList.toggle("current", button.dataset.game === slug);
+      });
+    }
+
+    async function startGameFromHome(slug) {
+      selectedGame = slug;
+      gameDraft = null;
+      fillGameForm(null);
+      showGamesStage("pick");
+      chooseGame(slug);
+    }
+
+    function startNewGameInstance() {
+      gameDraft = null;
+      selectedGame = "";
+      selectedWords = [];
+      selectedOp = "count";
+      fillGameForm(null);
       document.querySelector("#error").textContent = "";
-      renderGameChat();
+      document.querySelector("#notice").textContent = "";
+      showGamesStage("pick");
       loadGamesDesk();
     }
 
-    async function openGameChat(id) {
-      const response = await fetch("/studio/games/chats/" + id);
+    async function openGameDraft(id) {
+      const response = await fetch("/studio/games/drafts/" + id);
       const body = await response.json();
       if (!response.ok) {
-        document.querySelector("#error").textContent = body.detail || "Could not open that chat";
+        document.querySelector("#error").textContent = body.detail || "Could not open that draft";
         return;
       }
-      gameChat = body;
+      gameDraft = body;
       selectedGame = body.game_slug;
-      renderGameChat();
+      fillGameForm(body.draft);
+      if (body.status === "published") showGamesStage("publish");
+      else if (body.status === "ready") showGamesStage("review");
+      else showGamesStage("details");
     }
 
-    document.querySelector("#mode-lessons").onclick = () => setDeskMode("lessons");
-    document.querySelector("#mode-games").onclick = () => setDeskMode("games");
-    document.querySelector("#game-chat-new").onclick = () => { if (selectedGame) startGameChat(selectedGame); };
-    document.querySelector("#game-chat-send").onclick = async () => {
-      if (!gameChat) return;
-      const text = document.querySelector("#game-chat-text").value.trim();
-      const response = await fetch("/studio/games/chats/" + gameChat.id + "/message", {
-        method: "POST",
+    async function saveGameDetails() {
+      if (!(await ensureGameDraft())) return false;
+      const response = await fetch("/studio/games/drafts/" + gameDraft.id, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(collectGameForm()),
       });
       const body = await response.json();
       if (!response.ok) {
-        document.querySelector("#error").textContent = body.detail || "Could not send that message";
-        return;
+        document.querySelector("#error").textContent = body.detail || "Could not check that instance";
+        return false;
       }
-      gameChat = body;
-      document.querySelector("#game-chat-text").value = "";
+      gameDraft = body;
       document.querySelector("#error").textContent = "";
-      renderGameChat();
-    };
+      if (body.status !== "ready") {
+        document.querySelector("#game-details-errors").textContent = (body.errors || []).join(" ") || "Fill in the details before review.";
+        return false;
+      }
+      return true;
+    }
+
     async function publishGame(scope) {
-      if (!gameChat) return;
-      const response = await fetch("/studio/games/chats/" + gameChat.id + "/publish", {
+      if (!gameDraft) return;
+      const response = await fetch("/studio/games/drafts/" + gameDraft.id + "/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ scope }),
@@ -1464,11 +1737,67 @@
         document.querySelector("#error").textContent = body.detail || "Could not publish";
         return;
       }
-      gameChat = body;
+      gameDraft = body;
       document.querySelector("#notice").textContent = "Published. Children can play this instance now.";
-      renderGameChat();
+      renderGamePublish();
       loadGamesDesk();
     }
+
+    document.querySelector("#mode-lessons").onclick = () => setDeskMode("lessons");
+    document.querySelector("#mode-games").onclick = () => setDeskMode("games");
+    document.querySelector("#games-home-create").onclick = () => startNewGameInstance();
+    document.querySelector("#games-fresh").onclick = () => startNewGameInstance();
+    document.querySelector("#game-family").addEventListener("input", () => {
+      const family = document.querySelector("#game-family").value.trim().toLowerCase().replace(/^-/, "");
+      if (family) selectedWords = selectedWords.filter((word) => word.endsWith(family));
+      renderGameDetails();
+    });
+    document.querySelectorAll("#games-stepper button").forEach((button) => {
+      button.onclick = () => {
+        if (button.disabled) return;
+        showGamesStage(button.dataset.gameStage);
+      };
+    });
+    document.querySelector("#games-back").onclick = () => {
+      if (gamesStage === "pick") {
+        gameDraft = null;
+        showGamesStage("home");
+        loadGamesDesk();
+        return;
+      }
+      if (gamesStage === "details") showGamesStage("pick");
+      else if (gamesStage === "review") showGamesStage("details");
+      else if (gamesStage === "publish") showGamesStage(gameDraft && gameDraft.status === "published" ? "home" : "review");
+    };
+    document.querySelector("#games-keep").onclick = async () => {
+      if (gamesStage === "details" && selectedGame) await saveGameDetails();
+      gameDraft = null;
+      showGamesStage("home");
+      loadGamesDesk();
+    };
+    document.querySelector("#games-next").onclick = async () => {
+      document.querySelector("#error").textContent = "";
+      if (gamesStage === "pick") {
+        if (!selectedGame) {
+          document.querySelector("#error").textContent = "Choose a game first.";
+          return;
+        }
+        if (!(await ensureGameDraft())) return;
+        showGamesStage("details");
+        return;
+      }
+      if (gamesStage === "details") {
+        if (await saveGameDetails()) showGamesStage("review");
+        return;
+      }
+      if (gamesStage === "review") {
+        if (!gameDraft || gameDraft.status !== "ready") {
+          document.querySelector("#error").textContent = "Fix the details before publishing.";
+          return;
+        }
+        showGamesStage("publish");
+      }
+    };
     document.querySelector("#game-publish-personal").onclick = () => publishGame("personal");
     document.querySelector("#game-publish-catalog").onclick = () => publishGame("catalog");
   </script>
