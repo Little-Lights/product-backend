@@ -267,12 +267,14 @@ def _process_events(db: Session, current_user: Any, session_id: str, data: PlayS
         if session.game_slug:
             if progress is None:
                 progress = _progress_for(db, child.id, session.game_slug)
-            last_level = _stop_levels(stops, int(progress.current_stop or 1))
-            moved, opened = apply_adaptive(progress, last_level, len(stops) or 1, bool(item.correct))
-            if moved is not None:
-                level_changed = moved
-            if opened is not None:
-                stop_opened = opened
+            current_stop = int(progress.current_stop or 1)
+            if item.stop_index == 0 or item.stop_index == current_stop:
+                last_level = _stop_levels(stops, current_stop)
+                moved, opened = apply_adaptive(progress, last_level, len(stops) or 1, bool(item.correct))
+                if moved is not None:
+                    level_changed = moved
+                if opened is not None:
+                    stop_opened = opened
             progress.last_played_at = naive_utc(datetime.now().astimezone())
     db.commit()
     db.refresh(session)

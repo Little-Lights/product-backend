@@ -13,6 +13,7 @@ from db.models import (
     ChildModePin,
     CoinLedger,
     CoinPrefs,
+    LearnGame,
     LearnGameStop,
     LearnSettings,
     PlaySession,
@@ -116,6 +117,21 @@ def test_seed_twice_no_duplicates(db, client):
     assert first == second
     assert first["topics"] == 7
     assert first["games"] > 7
+    live = db.query(LearnGame).filter(LearnGame.status == "live").count()
+    assert live == 34
+
+
+def test_reseed_updates_existing_game_status(db, client):
+    row = db.query(LearnGame).filter(LearnGame.slug == "fruits").first()
+    row.status = "coming_soon"
+    db.commit()
+    seed(db)
+    db.expire_all()
+    updated = db.query(LearnGame).filter(LearnGame.slug == "fruits").first()
+    assert updated.status == "live"
+    maths = db.query(LearnGame).filter(LearnGame.slug == "bigger-number").first()
+    assert maths.status == "live"
+    _ = client
 
 
 def test_catalog_without_child(client, db):
@@ -132,8 +148,15 @@ def test_catalog_without_child(client, db):
         "uses_lessons", "is_path", "child_state", "progress_label",
     }
     assert game["child_state"] == "new"
-    sleeping = next(item for item in maths["games"] if item["status"] == "coming_soon")
-    assert sleeping["child_state"] == "sleeping"
+    assert all(item["status"] == "live" for item in maths["games"])
+    pictures = next(topic for topic in body["topics"] if topic["slug"] == "picture-world")
+    assert all(item["status"] == "live" for item in pictures["games"])
+    live = [item for topic in body["topics"] for item in topic["games"] if item["status"] == "live"]
+    assert len(live) == 34
+    reading = next(topic for topic in body["topics"] if topic["slug"] == "reading-letters")
+    assert all(item["status"] == "live" for item in reading["games"])
+    guess = next(item for item in reading["games"] if item["slug"] == "guess")
+    assert guess["uses_lessons"] is True
     _ = user
 
 
@@ -289,13 +312,17 @@ def test_adaptive_up_down_and_open_stop(client, db):
     assert down.json()["level_changed"] == "down"
     assert down.json()["progress"]["current_level"] == 1
     opened = None
+    stop = 1
+    level = 1
     for _ in range(3):
         for _n in range(3):
             response = client.post(
                 f"/api/play-sessions/{session_id}/events",
-                json={"events": [_event(correct=True)]},
+                json={"events": [_event(correct=True, stop=stop, level=level)]},
             )
             opened = response.json()
+            stop = opened["progress"]["current_stop"]
+            level = opened["progress"]["current_level"]
     assert opened is not None
     assert opened["progress"]["current_stop"] == 2
     assert 1 in opened["progress"]["completed_stops"]
@@ -726,15 +753,67 @@ def test_progress_created_on_first_answer_not_session_start(client, db):
 
 def test_coming_soon_session_is_refused(client, db):
     _user_row, child = _family(db, client, "soon")
-    response = client.post("/api/play-sessions", json={
-        "child_id": child.id,
-        "game_slug": "bigger-number",
-        "mode": "together",
-        "planned_minutes": 15,
-        "tz": "Asia/Kolkata",
-    })
-    assert response.status_code == 409
-    assert response.json()["code"] == "game_not_live"
+    row = db.query(LearnGame).filter(LearnGame.slug == "letter-sounds").first()
+    row.status = "coming_soon"
+    db.commit()
+    try:
+        response = client.post("/api/play-sessions", json={
+            "child_id": child.id,
+            "game_slug": "letter-sounds",
+            "mode": "together",
+            "planned_minutes": 15,
+            "tz": "Asia/Kolkata",
+        })
+        assert response.status_code == 409
+        assert response.json()["code"] == "game_not_live"
+    finally:
+        row.status = "live"
+        db.commit()
+
+
+def test_replaying_earlier_stop_does_not_change_progress(client, db):
+    _user_row, child = _family(db, client, "replay")
+    db.add(ChildGameProgress(
+        child_id=child.id,
+        game_slug="count-with-pip",
+        current_stop=2,
+        current_level=2,
+        correct_streak=1,
+        wrong_streak=0,
+        completed_stops=[1],
+        last_played_at=None,
+    ))
+    db.commit()
+    session_id = _start(client, child.id)
+    response = client.post(
+        f"/api/play-sessions/{session_id}/events",
+        json={"events": [_event(correct=True, stop=1, level=1) for _ in range(3)]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["stars_awarded"] == 3
+    assert body["progress"]["current_stop"] == 2
+    assert body["progress"]["current_level"] == 2
+    assert body["progress"]["completed_stops"] == [1]
+    assert body["level_changed"] is None
+    assert body["stop_opened"] is None
+    db.expire_all()
+    progress = db.query(ChildGameProgress).filter(ChildGameProgress.child_id == child.id).first()
+    assert progress.current_stop == 2
+    assert progress.current_level == 2
+    assert progress.correct_streak == 1
+    assert progress.wrong_streak == 0
+    assert db.query(AnswerEvent).filter(AnswerEvent.session_id == session_id).count() == 3
+    current = client.post(
+        f"/api/play-sessions/{session_id}/events",
+        json={"events": [_event(correct=True, stop=2, level=2), _event(correct=True, stop=0, level=2)]},
+    )
+    assert current.status_code == 200, current.text
+    db.expire_all()
+    progress = db.query(ChildGameProgress).filter(ChildGameProgress.child_id == child.id).first()
+    assert progress.current_stop == 2
+    assert progress.current_level == 3
+    assert progress.correct_streak == 0
 
 
 def test_last_level_of_last_stop_does_not_report_up(client, db):
