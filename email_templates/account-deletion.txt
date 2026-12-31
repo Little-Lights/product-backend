@@ -1,0 +1,11 @@
+Your Little Lights account will be deleted
+
+Your Little Lights account ({{to_email}}) is scheduled to be deleted on {{delete_on}}.
+
+You have {{grace_days}} days to change your mind. Open the app and cancel the deletion before then.
+
+If you asked for this, you don't need to do anything else.
+
+--
+You got this email because a deletion was requested for {{to_email}}.
+Sent by Little Lights, a calm place for families to care for a child together.

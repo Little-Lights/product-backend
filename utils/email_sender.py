@@ -3,9 +3,13 @@ import os
 import random
 import string
 import argparse
+from pathlib import Path
 import resend
 
 load_dotenv()
+
+LOGO_PATH = Path(__file__).resolve().parent.parent / "email_templates" / "logo.png"
+LOGO_CID = "little-lights-logo"
 
 def generate_otp(length=6):
     """Generate a random OTP of specified length"""
@@ -44,6 +48,15 @@ def send_email(to_email, subject, body, reply_to=None, text=None):
         params["text"] = text
     if reply_to:
         params["reply_to"] = reply_to
+    if f"cid:{LOGO_CID}" in (body or "") and LOGO_PATH.is_file():
+        params["attachments"] = [
+            {
+                "filename": "little-lights-logo.png",
+                "content": list(LOGO_PATH.read_bytes()),
+                "content_type": "image/png",
+                "content_id": LOGO_CID,
+            }
+        ]
 
     try:
         resend.Emails.send(params)
@@ -54,30 +67,8 @@ def send_email(to_email, subject, body, reply_to=None, text=None):
 
 
 def send_verification_email(to_email, otp):
-    """
-    Send a verification email with OTP
-    
-    Args:
-        to_email: Recipient email address
-        otp: One-time password for verification
-        
-    Returns:
-        bool: True if email was sent successfully, False otherwise
-    """
-    subject = "Verify Your Email Address"
-    body = f"""
-    <html>
-    <body>
-        <h2>Email Verification</h2>
-        <p>Thank you for signing up! Please use the following verification code to complete your registration:</p>
-        <h1 style="font-size: 24px; background-color: #f0f0f0; padding: 10px; text-align: center;">{otp}</h1>
-        <p>This code will expire in 10 minutes.</p>
-        <p>If you didn't request this verification, please ignore this email.</p>
-    </body>
-    </html>
-    """
-    
-    return send_email(to_email, subject, body)
+    """Send a verification email with OTP using the designed sign-in layout."""
+    return send_sign_in_code_email(to_email, otp)
 
 
 def _child_first_name(child_name):
@@ -146,16 +137,20 @@ def send_join_request_email(to_email, requester_name, requester_email):
 
 def send_account_deletion_email(to_email, delete_on, grace_days):
     """Tell someone their account is scheduled to be deleted, and how long they have to cancel."""
-    subject = "Your Little Lights account will be deleted"
-    text = (
-        f"Your Little Lights account ({to_email}) is scheduled to be deleted on {delete_on}.\n"
-        f"You have {grace_days} days to change your mind. Open the app and cancel the deletion before then.\n"
-    )
-    body = (
-        "<p>Your Little Lights account is scheduled to be deleted on "
-        f"<strong>{delete_on}</strong>.</p>"
-        f"<p>You have {grace_days} days to change your mind.</p>"
-    )
+    from utils.email_templates import render_email
+
+    try:
+        subject, body, text = render_email(
+            "account-deletion",
+            {
+                "to_email": to_email,
+                "delete_on": str(delete_on),
+                "grace_days": str(grace_days),
+            },
+        )
+    except Exception as exc:
+        print(f"Failed to render account-deletion email: {exc}")
+        return False
     return send_email(to_email, subject, body, text=text)
 
 
@@ -181,45 +176,40 @@ def send_notification_email(to_email, title, body, category_label):
 
 def send_pin_reset_code_email(to_email, code):
     """Email a code so a grown-up can set a new child-mode PIN."""
-    from utils.email_templates import code_expires_minutes
+    from utils.email_templates import code_expires_minutes, render_email
 
-    minutes = code_expires_minutes()
-    subject = "Your Little Lights PIN reset code"
-    text = (
-        f"Your code to set a new child-mode PIN is {code}.\n"
-        f"This code works for {minutes} minutes.\n"
-        f"You got this email because {to_email} asked to reset a PIN.\n"
-    )
-    body = f"<p>Your PIN reset code is <strong>{code}</strong>. It works for {minutes} minutes.</p>"
+    try:
+        subject, body, text = render_email(
+            "pin-reset",
+            {
+                "code": code,
+                "expires_minutes": code_expires_minutes(),
+                "to_email": to_email,
+            },
+        )
+    except Exception as exc:
+        print(f"Failed to render PIN reset email: {exc}")
+        return False
     return send_email(to_email, subject, body, text=text)
 
 
 def send_password_reset_email(to_email, otp):
-    """
-    Send a password reset email with OTP
-    
-    Args:
-        to_email: Recipient email address
-        otp: One-time password for password reset
-        
-    Returns:
-        bool: True if email was sent successfully, False otherwise
-    """
-    subject = "Reset Your Password"
-    body = f"""
-    <html>
-    <body>
-        <h2>Password Reset Request</h2>
-        <p>We received a request to reset your password. Please use the following verification code to reset your password:</p>
-        <h1 style="font-size: 24px; background-color: #f0f0f0; padding: 10px; text-align: center;">{otp}</h1>
-        <p>This code will expire in 10 minutes.</p>
-        <p><strong>If you didn't request this password reset, please ignore this email and your password will remain unchanged.</strong></p>
-        <p>For security reasons, this code can only be used once.</p>
-    </body>
-    </html>
-    """
-    
-    return send_email(to_email, subject, body)
+    """Send a password reset OTP from the designed template."""
+    from utils.email_templates import code_expires_minutes, render_email
+
+    try:
+        subject, body, text = render_email(
+            "password-reset",
+            {
+                "code": otp,
+                "expires_minutes": code_expires_minutes(),
+                "to_email": to_email,
+            },
+        )
+    except Exception as exc:
+        print(f"Failed to render password-reset email: {exc}")
+        return False
+    return send_email(to_email, subject, body, text=text)
 
 
 def main():

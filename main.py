@@ -104,11 +104,15 @@ from routers import (
     family,
     game_play,
     games,
+    games_catalog,
+    grown_up_reset,
+    learn_settings,
     learning,
     studio,
     learning_extra,
     notes,
     notifications,
+    play_sessions,
     profile_photo,
     push,
     routine,
@@ -149,6 +153,11 @@ app.include_router(family.router)
 app.include_router(child.router)
 app.include_router(learning_extra.router)
 app.include_router(learning.router)
+app.include_router(games_catalog.router)
+app.include_router(games_catalog.children_router)
+app.include_router(play_sessions.router)
+app.include_router(learn_settings.router)
+app.include_router(grown_up_reset.router)
 app.include_router(studio.router)
 from studio.engine import fail_interrupted_jobs
 fail_interrupted_jobs()

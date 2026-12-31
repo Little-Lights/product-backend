@@ -132,6 +132,32 @@ def grant_game(db: Session, child_id: int, ref_id: str, subject_id: str, user_id
     return prefs, GAME_WIN_COINS
 
 
+def grant_learn_game(
+    db: Session,
+    child_id: int,
+    kind: str,
+    ref_id: str,
+    subject_id: str,
+    user_id: Optional[int],
+    amount: int,
+) -> tuple:
+    """Add learn-game stars to the coin jar. The same kind and ref_id pays once. Amount may be a partial cap award."""
+    prefs = prefs_for(db, child_id, lock=True)
+    already = db.query(CoinLedger.id).filter(CoinLedger.kind == kind, CoinLedger.ref_id == ref_id).first()
+    if already is not None or amount < 1:
+        return prefs, 0
+    db.add(CoinLedger(
+        child_id=child_id,
+        delta=amount,
+        kind=kind,
+        ref_id=ref_id,
+        subject_id=subject_id,
+        created_by=user_id,
+    ))
+    prefs.coins = int(prefs.coins or 0) + amount
+    return prefs, amount
+
+
 def spend(db: Session, child_id: int, cost: int, kind: str, ref_id: str, subject_id: str, user_id: int) -> tuple:
     """Take coins for something the child chose. Returns (prefs, created). Same ref_id again = no second charge."""
     existing: Any = db.query(CoinLedger).filter(CoinLedger.kind == kind, CoinLedger.ref_id == ref_id).first()

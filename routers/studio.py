@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
@@ -24,6 +24,22 @@ from studio.engine import (
     rewrite_part,
     start_job,
     update_lesson,
+)
+from studio.games import (
+    _public,
+    delete_published,
+    get_chat,
+    get_published,
+    chat_owned_by,
+    list_chats,
+    list_published,
+    list_studio_games,
+    publish_chat,
+    reply_to_chat,
+    save_form_draft,
+    start_chat,
+    studio_game_options,
+    update_published,
 )
 from studio.publish import approve
 from utils.auth import get_current_user
@@ -319,3 +335,146 @@ async def job_media(job_id: str, name: str, current_user: User = Depends(_studio
     if path is None:
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path)
+
+
+class GameChatIn(BaseModel):
+    game_slug: str
+
+
+class GameChatMessageIn(BaseModel):
+    text: str
+
+
+class GamePublishIn(BaseModel):
+    scope: str = "personal"
+
+
+class GameFormIn(BaseModel):
+    title: Optional[str] = None
+    op: Optional[str] = None
+    max: Optional[int] = None
+    words: Optional[List[str]] = None
+    family: Optional[str] = None
+    theme: Optional[str] = None
+
+
+def _owned_chat(chat_id: str, user: User):
+    chat = get_chat(chat_id)
+    if chat is None or not chat_owned_by(chat, user.id, bool(user.is_admin)):
+        return None
+    return chat
+
+
+@router.get("/studio/games")
+async def studio_games(current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    return {
+        "is_admin": bool(current_user.is_admin),
+        "games": list_studio_games(db),
+        "drafts": list_chats(current_user.id, bool(current_user.is_admin)),
+        "chats": list_chats(current_user.id, bool(current_user.is_admin)),
+        "published": list_published(db, current_user.id, bool(current_user.is_admin)),
+        **studio_game_options(),
+    }
+
+
+@router.post("/studio/games/chats")
+async def create_game_chat(data: GameChatIn, current_user: User = Depends(_studio_user)):
+    try:
+        return start_chat(data.game_slug, current_user.id)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/studio/games/chats/{chat_id}")
+async def read_game_chat(chat_id: str, current_user: User = Depends(_studio_user)):
+    chat = _owned_chat(chat_id, current_user)
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    return _public(chat)
+
+
+@router.post("/studio/games/chats/{chat_id}/message")
+async def game_chat_message(chat_id: str, data: GameChatMessageIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(chat_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    try:
+        return reply_to_chat(chat_id, data.text, current_user.id, bool(current_user.is_admin))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/studio/games/chats/{chat_id}/publish")
+async def publish_game_chat(chat_id: str, data: GamePublishIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(chat_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Chat not found")
+    try:
+        return publish_chat(chat_id, current_user.id, bool(current_user.is_admin), data.scope)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/studio/games/drafts")
+async def create_game_draft(data: GameChatIn, current_user: User = Depends(_studio_user)):
+    try:
+        return start_chat(data.game_slug, current_user.id)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/studio/games/drafts/{draft_id}")
+async def read_game_draft(draft_id: str, current_user: User = Depends(_studio_user)):
+    chat = _owned_chat(draft_id, current_user)
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    return _public(chat)
+
+
+@router.put("/studio/games/drafts/{draft_id}")
+async def save_game_draft(draft_id: str, data: GameFormIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(draft_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    try:
+        return save_form_draft(draft_id, data.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/studio/games/drafts/{draft_id}/publish")
+async def publish_game_draft(draft_id: str, data: GamePublishIn, current_user: User = Depends(_studio_user)):
+    if _owned_chat(draft_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    try:
+        return publish_chat(draft_id, current_user.id, bool(current_user.is_admin), data.scope)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/studio/games/published/{published_id}")
+async def read_published_game(published_id: str, current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    packed = get_published(db, published_id, current_user.id, bool(current_user.is_admin))
+    if packed is None:
+        raise HTTPException(status_code=404, detail="Published game not found")
+    return packed
+
+
+@router.patch("/studio/games/published/{published_id}")
+async def edit_published_game(
+    published_id: str,
+    data: GameFormIn,
+    current_user: User = Depends(_studio_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return update_published(db, published_id, data.model_dump(), current_user.id, bool(current_user.is_admin))
+    except ValueError as exc:
+        status = 404 if str(exc) == "Published game not found" else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.delete("/studio/games/published/{published_id}")
+async def remove_published_game(published_id: str, current_user: User = Depends(_studio_user), db: Session = Depends(get_db)):
+    try:
+        delete_published(db, published_id, current_user.id, bool(current_user.is_admin))
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"deleted": True}
