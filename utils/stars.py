@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from db.models import AnswerEvent, CoinPrefs, LearnSettings
 
-DAILY_CAP = 25
+DAILY_CAP = 300
 ANSWER_STARS = 1
 ROUND_SIZE = 5
 ROUND_STARS = 5

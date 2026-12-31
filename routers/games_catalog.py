@@ -24,6 +24,7 @@ from utils.auth import get_current_user
 from utils.errors import error_response
 from utils.learn_game_live import packs_for_play, stops_for_play
 from utils.stars import (
+    DAILY_CAP,
     how_doing,
     local_today,
     progress_dict,
@@ -152,7 +153,7 @@ def games_catalog(
     db.commit()
     day = local_today(zone)
     if child is None:
-        stars = {"earned": 0, "cap": 25, "balance": 0}
+        stars = {"earned": 0, "cap": DAILY_CAP, "balance": 0}
     else:
         stars = stars_today_dict(db, child.id, day)
     topics: Any = db.query(GameTopic).order_by(GameTopic.sort_order, GameTopic.slug).all()
