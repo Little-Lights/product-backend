@@ -284,6 +284,14 @@ LIVE: List[Dict[str, Any]] = [
         "is_path": False,
     },
     {
+        "slug": "draw-with-pip",
+        "topic": "thinking-creative",
+        "name": "Draw with Pip",
+        "short_description": "Trace a picture and add your own details",
+        "kind": "pick_one",
+        "is_path": False,
+    },
+    {
         "slug": "fruits",
         "topic": "picture-world",
         "name": "Fruits",

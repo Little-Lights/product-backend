@@ -160,16 +160,20 @@ def lesson_progress_dict() -> dict:
     return {"current_stop": 0, "current_level": 0, "completed_stops": []}
 
 
-def apply_adaptive(progress: Any, last_level: int, total_stops: int, correct: bool) -> tuple:
+def apply_adaptive(
+    progress: Any, last_level: int, total_stops: int, correct: bool, *, round_complete=None,
+) -> tuple:
     """Move the child's level after one new answer. Returns (level_changed, stop_opened)."""
     level_changed = None
     stop_opened = None
     last_level = max(1, int(last_level or 1))
     total_stops = max(1, int(total_stops or 1))
+    if round_complete is not None and not (correct and round_complete):
+        return None, None
     if correct:
         progress.wrong_streak = 0
         progress.correct_streak = int(progress.correct_streak or 0) + 1
-        if progress.correct_streak >= 3:
+        if round_complete or progress.correct_streak >= 3:
             current_level = int(progress.current_level or 1)
             current_stop = int(progress.current_stop or 1)
             if current_level < last_level:

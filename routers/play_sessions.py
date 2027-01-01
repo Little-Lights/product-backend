@@ -230,11 +230,22 @@ def _process_events(db: Session, current_user: Any, session_id: str, data: PlayS
                 )
                 event_stars += paid
                 remaining -= paid
-        session.round_progress = int(session.round_progress or 0) + 1
+        # Older clients and lesson quizzes count attempts. New games count solved boards.
+        guided = bool(session.game_slug and item.round_step is not None)
+        round_size = ROUND_SIZE
+        if guided:
+            round_size = {"memory-garden": 1, "draw-with-pip": 3, "trace-numbers": 4}.get(
+                session.game_slug, ROUND_SIZE,
+            )
+            if item.round_step == 1:
+                session.round_progress = 0
+        if not guided or item.correct:
+            session.round_progress = int(session.round_progress or 0) + 1
+        round_complete = int(session.round_progress or 0) >= round_size
         session.answers_total = int(session.answers_total or 0) + 1
         if item.correct:
             session.answers_correct = int(session.answers_correct or 0) + 1
-        if session.round_progress >= ROUND_SIZE:
+        if round_complete:
             session.round_progress = 0
             take = award_within_cap(ROUND_STARS, remaining)
             if take:
@@ -263,9 +274,19 @@ def _process_events(db: Session, current_user: Any, session_id: str, data: PlayS
             if progress is None:
                 progress = _progress_for(db, child.id, session.game_slug)
             current_stop = int(progress.current_stop or 1)
-            if item.stop_index == 0 or item.stop_index == current_stop:
+            if guided and session.game_slug != "count-with-pip":
+                level = max(1, min(3, item.level))
+                progress.current_level = min(3, level + int(round_complete))
+                if progress.current_level > level:
+                    level_changed = "up"
+            elif item.stop_index == 0 or item.stop_index == current_stop:
                 last_level = _stop_levels(stops, current_stop)
-                moved, opened = apply_adaptive(progress, last_level, len(stops) or 1, bool(item.correct))
+                if guided:
+                    progress.current_level = max(1, min(last_level, item.level))
+                moved, opened = apply_adaptive(
+                    progress, last_level, len(stops) or 1, bool(item.correct),
+                    round_complete=round_complete if guided else None,
+                )
                 if moved is not None:
                     level_changed = moved
                 if opened is not None:

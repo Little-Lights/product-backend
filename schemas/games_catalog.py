@@ -40,6 +40,7 @@ class PlaySessionStart(BaseModel):
 class AnswerEventIn(BaseModel):
     client_event_id: str = Field(..., min_length=1, max_length=64)
     question_key: str = Field(..., min_length=1, max_length=120)
+    round_step: Optional[int] = Field(None, ge=1, le=5)
     stop_index: int
     level: int
     correct: bool
