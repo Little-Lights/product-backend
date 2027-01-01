@@ -118,7 +118,7 @@ def test_seed_twice_no_duplicates(db, client):
     assert first["topics"] == 7
     assert first["games"] > 7
     live = db.query(LearnGame).filter(LearnGame.status == "live").count()
-    assert live == 34
+    assert live == 35
 
 
 def test_reseed_updates_existing_game_status(db, client):
@@ -152,7 +152,7 @@ def test_catalog_without_child(client, db):
     pictures = next(topic for topic in body["topics"] if topic["slug"] == "picture-world")
     assert all(item["status"] == "live" for item in pictures["games"])
     live = [item for topic in body["topics"] if topic["slug"] != "authored-games" for item in topic["games"] if item["status"] == "live"]
-    assert len(live) == 34
+    assert len(live) == 35
     authored = next(topic for topic in body["topics"] if topic["slug"] == "authored-games")
     assert authored["name"] == "Authored Games"
     reading = next(topic for topic in body["topics"] if topic["slug"] == "reading-letters")
@@ -160,6 +160,39 @@ def test_catalog_without_child(client, db):
     guess = next(item for item in reading["games"] if item["slug"] == "guess")
     assert guess["uses_lessons"] is True
     _ = user
+
+
+def test_count_path_guided_levels(client, db):
+    _, child = _family(db, client, "path-rounds")
+    session_id = _start(client, child.id)
+    path = f"/api/play-sessions/{session_id}/events"
+    for level in (1, 2, 3):
+        rows = [dict(_event(level=level), round_step=step) for step in range(1, 5)]
+        rows.append(dict(_event(level=level, correct=False), round_step=5))
+        result = client.post(path, json={"events": rows}).json()
+        assert result["progress"]["current_level"] == level
+        assert result["stars_awarded"] == 4
+        last = dict(_event(level=level), round_step=5)
+        result = client.post(path, json={"events": [last]}).json()
+        assert result["stars_awarded"] == 6
+        assert result["progress"]["current_level"] == (level % 3) + 1
+    assert result["stop_opened"] == 2
+    assert result["progress"]["completed_stops"] == [1]
+
+
+def test_guided_round_only_advances_on_completed_boards(client, db):
+    _, child = _family(db, client, "guided")
+    for slug, size in [("draw-with-pip", 3), ("trace-numbers", 4), ("memory-garden", 1), ("guess", 5)]:
+        session_id = _start(client, child.id, slug)
+        path = f"/api/play-sessions/{session_id}/events"
+        misses = [dict(_event(correct=False), round_step=1) for _ in range(5)]
+        result = client.post(path, json={"events": misses}).json()
+        assert result["stars_awarded"] == 0
+        assert result["progress"]["current_level"] == 1
+        for step in range(1, size + 1):
+            result = client.post(path, json={"events": [dict(_event(), round_step=step)]}).json()
+            assert result["progress"]["current_level"] == (2 if step == size else 1)
+            assert result["stars_awarded"] == (6 if step == size else 1)
 
 
 def test_star_awards_write_ledger_and_jar(client, db):
